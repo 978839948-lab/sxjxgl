@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>上传佐证 - 引用材料功能</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Noto Sans SC', sans-serif;
+        }
+        
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes slideInRight {
+            from { opacity: 0; transform: translateX(20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(0.8); opacity: 0.5; }
+            100% { transform: scale(1.2); opacity: 0; }
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+        
+        .animate-slide-in {
+            animation: slideInRight 0.3s ease-out forwards;
+        }
+
+        .pulse-ring::before {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+            border: 2px solid #3b82f6;
+            animation: pulse-ring 1.5s ease-out infinite;
+        }
+
+        /* Glass effect */
+        .glass {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+        }
+
+        /* File type icons */
+        .file-icon {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            color: white;
+        }
+        .file-icon.pdf { background: linear-gradient(135deg, #ef4444, #dc2626); }
+        .file-icon.doc { background: linear-gradient(135deg, #3b82f6, #2563eb); }
+        .file-icon.xls { background: linear-gradient(135deg, #10b981, #059669); }
+        .file-icon.img { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
+
+        /* Preview modal */
+        .preview-overlay {
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(4px);
+        }
+
+        /* Selection states */
+        .selection-card {
+            transition: all 0.2s ease;
+        }
+        .selection-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+        .selection-card.selected {
+            border-color: #3b82f6;
+            background: linear-gradient(135deg, #eff6ff, #dbeafe);
+        }
+
+        /* Material item */
+        .material-item {
+            transition: all 0.2s ease;
+        }
+        .material-item:hover {
+            background: #f8fafc;
+        }
+        .material-item.selected {
+            background: linear-gradient(135deg, #eff6ff, #dbeafe);
+            border-color: #3b82f6;
+        }
+
+        /* Breadcrumb */
+        .breadcrumb-item:not(:last-child)::after {
+            content: '>';
+            margin: 0 8px;
+            color: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-50 to-blue-50 min-h-screen p-8">
+
+    <!-- 主弹窗：上传佐证 -->
+    <div id="mainModal" class="fixed inset-0 flex items-center justify-center z-50">
+        <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="closeMainModal()"></div>
+        
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden animate-fade-in">
+            <!-- Header -->
+            <div class="bg-gradient-to-r from-blue-600 to-indigo-600 px-8 py-5">
+                <h2 class="text-2xl font-bold text-white">上传佐证</h2>
+            </div>
+
+            <!-- Content -->
+            <div class="p-8 overflow-y-auto max-h-[calc(90vh-180px)]">
+                <!-- 指标信息 -->
+                <div class="mb-6">
+                    <h3 class="text-xl font-bold text-gray-800 mb-2">热爱祖国</h3>
+                    <p class="text-sm text-gray-500 mb-3">
+                        <span class="text-gray-400">所属指标：</span>师德 > 政治素养
+                    </p>
+                    <p class="text-gray-600 text-sm leading-relaxed bg-gray-50 p-4 rounded-lg">
+                        便班拔北叭扁 昂剥必鲍啊阿斑唉背挨唉敌妍班拔北叭扁 昂剥必鲍挨唉敌妍班拔北叭扁 昂剥必鲍昂鲍
+                    </p>
+                </div>
+
+                <!-- 操作按钮区 -->
+                <div class="flex gap-3 mb-6">
+                    <button onclick="openFilePicker()" 
+                            class="flex items-center gap-2 px-5 py-2.5 bg-blue-500 hover:bg-blue-600 text-white rounded-lg font-medium transition-all shadow-md hover:shadow-lg">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                        </svg>
+                        选择文件
+                    </button>
+                    <button onclick="openReferenceModal()" 
+                            class="flex items-center gap-2 px-5 py-2.5 bg-white border-2 border-blue-500 text-blue-600 hover:bg-blue-50 rounded-lg font-medium transition-all">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+                        </svg>
+                        引用材料
+                    </button>
+                </div>
+
+                <!-- 已上传/引用的材料列表 -->
+                <div id="materialsList" class="space-y-3">
+                    <!-- 图片材料 -->
+                    <div class="material-item relative group bg-white border border-gray-200 rounded-xl p-4">
+                        <button class="absolute top-3 right-3 w-6 h-6 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/>
+                            </svg>
+                        </button>
+                        <div class="flex items-start gap-4">
+                            <div class="w-32 h-24 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0 cursor-pointer" onclick="previewImage(this)">
+                                <img src="https://images.unsplash.com/photo-1449824913935-59a10b8d2000?w=400" 
+                                     alt="城市景观" class="w-full h-full object-cover hover:scale-110 transition-transform">
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <p class="text-sm font-medium text-gray-800 truncate">城市景观照片.jpg</p>
+                                <p class="text-xs text-gray-500 mt-1">2024-01-15 上传</p>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-700 mt-2">
+                                    直接上传
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Excel文件 -->
+                    <div class="material-item relative group bg-white border border-gray-200 rounded-xl p-4">
+                        <button class="absolute top-3 right-3 w-6 h-6 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/>
+                            </svg>
+                        </button>
+                        <div class="flex items-center gap-4">
+                            <div class="file-icon xls">XLS</div>
+                            <div class="flex-1 min-w-0">
+                                <p class="text-sm font-medium text-gray-800 truncate">中路中心完小 2024 校本培训数据统计.xls</p>
+                                <p class="text-xs text-gray-500 mt-1">2024-01-10 上传</p>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-700 mt-2">
+                                    引用自：2023年度师德考核
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Word文件 -->
+                    <div class="material-item relative group bg-white border border-gray-200 rounded-xl p-4">
+                        <button class="absolute top-3 right-3 w-6 h-6 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/>
+                            </svg>
+                        </button>
+                        <div class="flex items-center gap-4">
+                            <div class="file-icon doc">DOC</div>
+                            <div class="flex-1 min-w-0">
+                                <p class="text-sm font-medium text-gray-800 truncate">中路中心完小 2024 校本培训数据统计.docx</p>
+                                <p class="text-xs text-gray-500 mt-1">2024-01-10 上传</p>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-700 mt-2">
+                                    直接上传
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PDF文件 -->
+                    <div class="material-item relative group bg-white border border-gray-200 rounded-xl p-4">
+                        <button class="absolute top-3 right-3 w-6 h-6 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/>
+                            </svg>
+                        </button>
+                        <div class="flex items-center gap-4">
+                            <div class="file-icon pdf">PDF</div>
+                            <div class="flex-1 min-w-0">
+                                <p class="text-sm font-medium text-gray-800 truncate">中路中心完小 2024 校本培训数据统计.pdf</p>
+                                <p class="text-xs text-gray-500 mt-1">2024-01-10 上传</p>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-700 mt-2">
+                                    直接上传
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="border-t border-gray-200 px-8 py-5 flex justify-end gap-3 bg-gray-50">
+                <button onclick="closeMainModal()" 
+                        class="px-6 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 transition-colors font-medium">
+                    取消
+                </button>
+                <button onclick="saveMaterials()" 
+                        class="px-6 py-2.5 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors font-medium shadow-md">
+                    保存
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 引用材料弹窗 -->
+    <div id="referenceModal" class="fixed inset-0 flex items-center justify-center z-[60] hidden">
+        <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="closeReferenceModal()"></div>
+        
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[90vh] overflow-hidden animate-fade-in">
+            <!-- Header -->
+            <div class="bg-gradient-to-r from-indigo-600 to-purple-600 px-8 py-5 flex items-center justify-between">
+                <div>
+                    <h2 class="text-2xl font-bold text-white">引用材料</h2>
+                    <p class="text-indigo-100 text-sm mt-1">从过往评价活动中选择已绑定的材料</p>
+                </div>
+                <button onclick="closeReferenceModal()" class="text-white/80 hover:text-white transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Content Area -->
+            <div class="p-8 overflow-y-auto max-h-[calc(90vh-180px)]">
+                <div class="flex gap-6">
+                    <!-- 左侧：选择区域 -->
+                    <div class="w-1/2 space-y-5">
+                        <!-- 评价活动选择 -->
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">评价活动</label>
+                            <div class="relative">
+                                <select id="activitySelect" onchange="onActivityChange()" 
+                                        class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl appearance-none bg-white focus:border-blue-500 focus:outline-none transition-colors cursor-pointer">
+                                    <option value="">请选择评价活动</option>
+                                    <option value="2023年度师德考核">2023年度师德考核</option>
+                                    <option value="2024年春季学期教学评估">2024年春季学期教学评估</option>
+                                    <option value="2023年秋季学期综合素质评价">2023年秋季学期综合素质评价</option>
+                                    <option value="2024年教师专业能力测评">2024年教师专业能力测评</option>
+                                </select>
+                                <svg class="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </div>
+                        </div>
+
+                        <!-- 指标树选择 -->
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">指标</label>
+                            <!-- 搜索框 -->
+                            <div class="relative mb-3">
+                                <input type="text" id="indicatorSearch" placeholder="搜索指标..." 
+                                       oninput="filterIndicators()"
+                                       class="w-full px-4 py-2.5 pl-10 border-2 border-gray-200 rounded-xl focus:border-blue-500 focus:outline-none transition-colors">
+                                <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                                </svg>
+                            </div>
+                            <!-- 指标树 -->
+                            <div id="indicatorTree" class="border-2 border-gray-200 rounded-xl max-h-64 overflow-y-auto">
+                                <div class="p-4 text-gray-400 text-sm text-center">请先选择评价活动</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 右侧：材料列表 -->
+                    <div class="w-1/2">
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="block text-sm font-semibold text-gray-700">材料列表</label>
+                            <span id="selectedCount" class="text-sm text-blue-600 font-medium">已选 0 份</span>
+                        </div>
+                        <div id="materialsSelectList" class="border-2 border-gray-200 rounded-xl p-4 max-h-80 overflow-y-auto space-y-3">
+                            <div class="text-gray-400 text-sm text-center py-8">
+                                请先选择指标
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="border-t border-gray-200 px-8 py-5 flex justify-end gap-3 bg-gray-50">
+                <button onclick="closeReferenceModal()" 
+                        class="px-6 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 transition-colors font-medium">
+                    取消
+                </button>
+                <button onclick="confirmReference()" 
+                        class="px-6 py-2.5 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors font-medium shadow-md">
+                    确认引用
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 预览弹窗 -->
+    <div id="previewModal" class="fixed inset-0 flex items-center justify-center z-[70] hidden">
+        <div class="absolute inset-0 preview-overlay" onclick="closePreview()"></div>
+        
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden animate-fade-in">
+            <!-- Header -->
+            <div class="bg-gray-900 px-6 py-4 flex items-center justify-between">
+                <h3 id="previewTitle" class="text-white font-medium truncate pr-4"></h3>
+                <div class="flex items-center gap-2">
+                    <button onclick="downloadMaterial()" class="p-2 text-white/70 hover:text-white transition-colors" title="下载">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                        </svg>
+                    </button>
+                    <button onclick="closePreview()" class="p-2 text-white/70 hover:text-white transition-colors">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Preview Content -->
+            <div class="bg-gray-100 p-8 overflow-y-auto max-h-[calc(90vh-80px)] flex items-center justify-center">
+                <div id="previewContent" class="bg-white rounded-lg shadow-lg overflow-hidden max-w-full">
+                    <!-- 动态内容 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedActivity = '';
+        let selectedIndicator = '';
+        let selectedMaterials = [];
+        let expandedNodes = new Set();
+        let currentMaterials = [];
+
+        // 指标树数据
+        const indicatorTreeData = {
+            '师德': {
+                children: {
+                    '政治素养': {
+                        children: {
+                            '热爱祖国': { materials: 3 },
+                            '拥护党的领导': { materials: 2 }
+                        }
+                    },
+                    '职业操守': {
+                        children: {
+                            '爱岗敬业': { materials: 5 },
+                            '廉洁从教': { materials: 4 }
+                        }
+                    },
+                    '师生关系': {
+                        children: {
+                            '关爱学生': { materials: 4 },
+                            '尊重家长': { materials: 3 }
+                        }
+                    },
+                    '教学能力': {
+                        children: {
+                            '教书育人': { materials: 6 },
+                            '因材施教': { materials: 3 }
+                        }
+                    },
+                    '行为规范': {
+                        children: {
+                            '为人师表': { materials: 2 },
+                            '言行雅正': { materials: 3 }
+                        }
+                    }
+                }
+            },
+            '教学能力': {
+                children: {
+                    '教学设计': {
+                        children: {
+                            '备课充分': { materials: 4 },
+                            '教案规范': { materials: 3 }
+                        }
+                    },
+                    '课堂教学': {
+                        children: {
+                            '教学效果': { materials: 5 },
+                            '课堂管理': { materials: 4 }
+                        }
+                    },
+                    '作业批改': {
+                        children: {
+                            '批改及时': { materials: 3 },
+                            '反馈有效': { materials: 4 }
+                        }
+                    }
+                }
+            },
+            '科研能力': {
+                children: {
+                    '课题研究': {
+                        children: {
+                            '参与课题': { materials: 2 },
+                            '研究成果': { materials: 3 }
+                        }
+                    },
+                    '论文发表': {
+                        children: {
+                            '论文质量': { materials: 4 },
+                            '发表数量': { materials: 2 }
+                        }
+                    }
+                }
+            }
+        };
+
+        // 材料数据
+        const materialsData = {
+            '热爱祖国': [
+                { name: '爱国主义教育活动照片.jpg', type: 'img', date: '2023-09-15' },
+                { name: '师德师风学习心得体会.pdf', type: 'pdf', date: '2023-10-20' },
+                { name: '政治理论学习记录.docx', type: 'doc', date: '2023-11-05' }
+            ],
+            '爱岗敬业': [
+                { name: '教学工作计划.docx', type: 'doc', date: '2023-09-01' },
+                { name: '教学日志.pdf', type: 'pdf', date: '2023-10-15' },
+                { name: '课堂照片1.jpg', type: 'img', date: '2023-11-01' },
+                { name: '课堂照片2.jpg', type: 'img', date: '2023-11-10' },
+                { name: '学生评价表.xls', type: 'xls', date: '2023-12-01' }
+            ],
+            '关爱学生': [
+                { name: '家访记录.docx', type: 'doc', date: '2023-09-20' },
+                { name: '学生谈话记录.pdf', type: 'pdf', date: '2023-10-25' },
+                { name: '帮扶活动照片.jpg', type: 'img', date: '2023-11-15' },
+                { name: '学生感谢信.jpg', type: 'img', date: '2023-12-10' }
+            ],
+            '教书育人': [
+                { name: '教学课件1.pptx', type: 'doc', date: '2023-09-05' },
+                { name: '教学课件2.pptx', type: 'doc', date: '2023-10-10' },
+                { name: '学生作品展示.jpg', type: 'img', date: '2023-11-05' },
+                { name: '教学反思.docx', type: 'doc', date: '2023-12-05' },
+                { name: '教学成果统计.xls', type: 'xls', date: '2023-12-15' },
+                { name: '获奖证书.jpg', type: 'img', date: '2023-12-20' }
+            ],
+            '为人师表': [
+                { name: '培训证书.pdf', type: 'pdf', date: '2023-09-10' },
+                { name: '荣誉证书.jpg', type: 'img', date: '2023-10-30' }
+            ]
+        };
+
+        // 打开引用材料弹窗
+        function openReferenceModal() {
+            document.getElementById('referenceModal').classList.remove('hidden');
+            resetSelection();
+        }
+
+        // 关闭引用材料弹窗
+        function closeReferenceModal() {
+            document.getElementById('referenceModal').classList.add('hidden');
+        }
+
+        // 关闭主弹窗
+        function closeMainModal() {
+            document.getElementById('mainModal').classList.add('hidden');
+        }
+
+        // 重置选择
+        function resetSelection() {
+            selectedActivity = '';
+            selectedIndicator = '';
+            selectedMaterials = [];
+            expandedNodes.clear();
+            currentMaterials = [];
+            
+            document.getElementById('activitySelect').value = '';
+            document.getElementById('indicatorSearch').value = '';
+            document.getElementById('indicatorTree').innerHTML = '<div class="p-4 text-gray-400 text-sm text-center">请先选择评价活动</div>';
+            document.getElementById('materialsSelectList').innerHTML = '<div class="text-gray-400 text-sm text-center py-8">请先选择指标</div>';
+            document.getElementById('selectedCount').textContent = '已选 0 份';
+        }
+
+        // 评价活动改变
+        function onActivityChange() {
+            const select = document.getElementById('activitySelect');
+            selectedActivity = select.value;
+            selectedIndicator = '';
+            selectedMaterials = [];
+            expandedNodes.clear();
+            
+            if (selectedActivity) {
+                renderIndicatorTree(indicatorTreeData);
+                document.getElementById('materialsSelectList').innerHTML = '<div class="text-gray-400 text-sm text-center py-8">请先选择指标</div>';
+            } else {
+                document.getElementById('indicatorTree').innerHTML = '<div class="p-4 text-gray-400 text-sm text-center">请先选择评价活动</div>';
+                document.getElementById('materialsSelectList').innerHTML = '<div class="text-gray-400 text-sm text-center py-8">请先选择指标</div>';
+            }
+            
+            document.getElementById('selectedCount').textContent = '已选 0 份';
+        }
+
+        // 渲染指标树
+        function renderIndicatorTree(data, parentPath = '', level = 0) {
+            const treeContainer = document.getElementById('indicatorTree');
+            treeContainer.innerHTML = '';
+            
+            const ul = document.createElement('div');
+            ul.className = 'space-y-1';
+            
+            Object.keys(data).forEach(key => {
+                const node = data[key];
+                const fullPath = parentPath ? `${parentPath} > ${key}` : key;
+                const hasChildren = node.children && Object.keys(node.children).length > 0;
+                const isLeaf = !hasChildren;
+                const isExpanded = expandedNodes.has(fullPath);
+                const isSelected = selectedIndicator === key;
+                
+                const nodeDiv = document.createElement('div');
+                nodeDiv.className = `tree-node ${level > 0 ? 'ml-4' : ''}`;
+                
+                const contentDiv = document.createElement('div');
+                contentDiv.className = `flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer transition-colors ${
+                    isSelected ? 'bg-blue-50 text-blue-700' : 'hover:bg-gray-50'
+                }`;
+                contentDiv.onclick = (e) => {
+                    e.stopPropagation();
+                    if (isLeaf) {
+                        selectIndicator(key, fullPath);
+                    } else {
+                        toggleNode(fullPath);
+                    }
+                };
+                
+                // 展开/折叠图标
+                if (hasChildren) {
+                    const expandIcon = document.createElement('span');
+                    expandIcon.className = 'w-4 h-4 flex items-center justify-center text-gray-400 transition-transform';
+                    expandIcon.innerHTML = isExpanded ? 
+                        '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>' :
+                        '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>';
+                    contentDiv.appendChild(expandIcon);
+                } else {
+                    const spacer = document.createElement('span');
+                    spacer.className = 'w-4 h-4';
+                    contentDiv.appendChild(spacer);
+                }
+                
+                // 指标名称
+                const nameSpan = document.createElement('span');
+                nameSpan.className = 'flex-1 text-sm';
+                nameSpan.textContent = key;
+                contentDiv.appendChild(nameSpan);
+                
+                // 材料数量
+                if (node.materials) {
+                    const countBadge = document.createElement('span');
+                    countBadge.className = 'px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded-full';
+                    countBadge.textContent = `${node.materials}份`;
+                    contentDiv.appendChild(countBadge);
+                }
+                
+                nodeDiv.appendChild(contentDiv);
+                
+                // 子节点
+                if (hasChildren && isExpanded) {
+                    const childrenContainer = document.createElement('div');
+                    childrenContainer.className = 'ml-2';
+                    renderNodeChildren(node.children, fullPath, level + 1, childrenContainer);
+                    nodeDiv.appendChild(childrenContainer);
+                }
+                
+                ul.appendChild(nodeDiv);
+            });
+            
+            treeContainer.appendChild(ul);
+        }
+
+        // 渲染子节点
+        function renderNodeChildren(data, parentPath, level, container) {
+            Object.keys(data).forEach(key => {
+                const node = data[key];
+                const fullPath = `${parentPath} > ${key}`;
+                const hasChildren = node.children && Object.keys(node.children).length > 0;
+                const isLeaf = !hasChildren;
+                const isExpanded = expandedNodes.has(fullPath);
+                const isSelected = selectedIndicator === key;
+                
+                const nodeDiv = document.createElement('div');
+                nodeDiv.className = 'tree-node';
+                
+                const contentDiv = document.createElement('div');
+                contentDiv.className = `flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer transition-colors ${
+                    isSelected ? 'bg-blue-50 text-blue-700' : 'hover:bg-gray-50'
+                }`;
+                contentDiv.onclick = (e) => {
+                    e.stopPropagation();
+                    if (isLeaf) {
+                        selectIndicator(key, fullPath);
+                    } else {
+                        toggleNode(fullPath);
+                    }
+                };
+                
+                // 展开/折叠图标
+                if (hasChildren) {
+                    const expandIcon = document.createElement('span');
+                    expandIcon.className = 'w-4 h-4 flex items-center justify-center text-gray-400 transition-transform';
+                    expandIcon.innerHTML = isExpanded ? 
+                        '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>' :
+                        '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>';
+                    contentDiv.appendChild(expandIcon);
+                } else {
+                    const spacer = document.createElement('span');
+                    spacer.className = 'w-4 h-4';
+                    contentDiv.appendChild(spacer);
+                }
+                
+                // 指标名称
+                const nameSpan = document.createElement('span');
+                nameSpan.className = 'flex-1 text-sm';
+                nameSpan.textContent = key;
+                contentDiv.appendChild(nameSpan);
+                
+                // 材料数量
+                if (node.materials) {
+                    const countBadge = document.createElement('span');
+                    countBadge.className = 'px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded-full';
+                    countBadge.textContent = `${node.materials}份`;
+                    contentDiv.appendChild(countBadge);
+                }
+                
+                nodeDiv.appendChild(contentDiv);
+                
+                // 子节点
+                if (hasChildren && isExpanded) {
+                    const childrenContainer = document.createElement('div');
+                    childrenContainer.className = 'ml-2';
+                    renderNodeChildren(node.children, fullPath, level + 1, childrenContainer);
+                    nodeDiv.appendChild(childrenContainer);
+                }
+                
+                container.appendChild(nodeDiv);
+            });
+        }
+
+        // 切换节点展开/折叠
+        function toggleNode(path) {
+            if (expandedNodes.has(path)) {
+                expandedNodes.delete(path);
+            } else {
+                expandedNodes.add(path);
+            }
+            renderIndicatorTree(indicatorTreeData);
+        }
+
+        // 选择指标
+        function selectIndicator(indicatorName, fullPath) {
+            selectedIndicator = indicatorName;
+            renderIndicatorTree(indicatorTreeData);
+            loadMaterials(indicatorName);
+        }
+
+        // 加载材料列表
+        function loadMaterials(indicatorName) {
+            const materials = materialsData[indicatorName] || [];
+            currentMaterials = materials;
+            renderMaterialsList(materials);
+        }
+
+        // 渲染材料列表
+        function renderMaterialsList(materials) {
+            const container = document.getElementById('materialsSelectList');
+            
+            if (materials.length === 0) {
+                container.innerHTML = '<div class="text-gray-400 text-sm text-center py-8">暂无材料</div>';
+                return;
+            }
+            
+            container.innerHTML = '';
+            materials.forEach((material, index) => {
+                const item = document.createElement('div');
+                item.className = 'material-item border-2 border-gray-200 rounded-xl p-4 cursor-pointer transition-all';
+                item.onclick = () => toggleMaterialSelection(item, index);
+                
+                item.innerHTML = `
+                    <div class="flex items-center gap-4">
+                        <div class="relative">
+                            <input type="checkbox" class="w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                        </div>
+                        <div class="file-icon ${material.type}">${material.type.toUpperCase()}</div>
+                        <div class="flex-1 min-w-0">
+                            <p class="font-medium text-gray-800 truncate">${material.name}</p>
+                            <p class="text-sm text-gray-500">上传时间：${material.date}</p>
+                        </div>
+                        <button onclick="event.stopPropagation(); previewMaterial('${material.type}', '${material.name}')" 
+                                class="px-3 py-1.5 text-sm text-blue-600 hover:bg-blue-50 rounded-lg transition-colors flex items-center gap-1">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                            </svg>
+                            预览
+                        </button>
+                    </div>
+                `;
+                
+                container.appendChild(item);
+            });
+        }
+
+        // 切换材料选择
+        function toggleMaterialSelection(element, index) {
+            const checkbox = element.querySelector('input[type="checkbox"]');
+            checkbox.checked = !checkbox.checked;
+            
+            if (checkbox.checked) {
+                element.classList.add('selected');
+                selectedMaterials.push(currentMaterials[index]);
+            } else {
+                element.classList.remove('selected');
+                selectedMaterials = selectedMaterials.filter(m => m.name !== currentMaterials[index].name);
+            }
+            
+            document.getElementById('selectedCount').textContent = `已选 ${selectedMaterials.length} 份`;
+        }
+
+        // 过滤指标
+        function filterIndicators() {
+            const searchTerm = document.getElementById('indicatorSearch').value.toLowerCase();
+            
+            if (!searchTerm) {
+                renderIndicatorTree(indicatorTreeData);
+                return;
+            }
+            
+            // 搜索并展开匹配的节点
+            const filteredData = filterTreeData(indicatorTreeData, searchTerm);
+            renderIndicatorTree(filteredData);
+        }
+
+        // 过滤树数据
+        function filterTreeData(data, searchTerm) {
+            const result = {};
+            
+            Object.keys(data).forEach(key => {
+                const node = data[key];
+                const keyMatch = key.toLowerCase().includes(searchTerm);
+                
+                if (node.children) {
+                    const filteredChildren = filterTreeData(node.children, searchTerm);
+                    if (keyMatch || Object.keys(filteredChildren).length > 0) {
+                        result[key] = { ...node, children: filteredChildren };
+                        // 自动展开匹配的节点
+                        expandedNodes.add(key);
+                    }
+                } else if (keyMatch) {
+                    result[key] = node;
+                }
+            });
+            
+            return result;
+        }
+
+        // 确认引用
+        function confirmReference() {
+            if (selectedMaterials.length === 0) {
+                alert('请至少选择一份材料');
+                return;
+            }
+            
+            // 获取选中的材料信息并添加到主列表
+            selectedMaterials.forEach(material => {
+                addMaterialToMainList(material.name, material.type, selectedActivity);
+            });
+            
+            closeReferenceModal();
+        }
+
+        // 添加材料到主列表
+        function addMaterialToMainList(fileName, fileType, sourceActivity) {
+            const materialsList = document.getElementById('materialsList');
+            
+            const iconClass = fileType === 'img' ? 'img' : fileType;
+            const iconText = fileType === 'img' ? 'IMG' : fileType.toUpperCase();
+            
+            const newMaterial = document.createElement('div');
+            newMaterial.className = 'material-item relative group bg-white border border-gray-200 rounded-xl p-4 animate-slide-in';
+            newMaterial.innerHTML = `
+                <button class="absolute top-3 right-3 w-6 h-6 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/>
+                    </svg>
+                </button>
+                <div class="flex items-center gap-4">
+                    <div class="file-icon ${iconClass}">${iconText}</div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm font-medium text-gray-800 truncate">${fileName}</p>
+                        <p class="text-xs text-gray-500 mt-1">刚刚</p>
+                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-700 mt-2">
+                            引用自：${sourceActivity}
+                        </span>
+                    </div>
+                </div>
+            `;
+            
+            materialsList.insertBefore(newMaterial, materialsList.firstChild);
+        }
+
+        // 预览材料
+        function previewMaterial(type, src) {
+            const modal = document.getElementById('previewModal');
+            const title = document.getElementById('previewTitle');
+            const content = document.getElementById('previewContent');
+            
+            modal.classList.remove('hidden');
+            
+            if (type === 'img') {
+                title.textContent = '图片预览';
+                content.innerHTML = `<img src="https://images.unsplash.com/photo-1449824913935-59a10b8d2000?w=800" alt="预览" class="max-w-full max-h-[70vh] object-contain">`;
+            } else if (type === 'pdf') {
+                title.textContent = src;
+                content.innerHTML = `
+                    <div class="w-[600px] h-[700px] bg-white p-8 flex flex-col items-center justify-center text-gray-400">
+                        <svg class="w-20 h-20 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                        </svg>
+                        <p class="text-lg font-medium text-gray-600">${src}</p>
+                        <p class="text-sm mt-2">PDF 预览区域</p>
+                        <button class="mt-6 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors">
+                            下载查看
+                        </button>
+                    </div>
+                `;
+            } else if (type === 'doc') {
+                title.textContent = src;
+                content.innerHTML = `
+                    <div class="w-[600px] h-[700px] bg-white p-8 flex flex-col items-center justify-center text-gray-400">
+                        <svg class="w-20 h-20 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                        <p class="text-lg font-medium text-gray-600">${src}</p>
+                        <p class="text-sm mt-2">Word 文档预览区域</p>
+                        <button class="mt-6 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors">
+                            下载查看
+                        </button>
+                    </div>
+                `;
+            } else if (type === 'xls') {
+                title.textContent = src;
+                content.innerHTML = `
+                    <div class="w-[600px] h-[700px] bg-white p-8 flex flex-col items-center justify-center text-gray-400">
+                        <svg class="w-20 h-20 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"/>
+                        </svg>
+                        <p class="text-lg font-medium text-gray-600">${src}</p>
+                        <p class="text-sm mt-2">Excel 文件预览区域</p>
+                        <button class="mt-6 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors">
+                            下载查看
+                        </button>
+                    </div>
+                `;
+            }
+        }
+
+        // 关闭预览
+        function closePreview() {
+            document.getElementById('previewModal').classList.add('hidden');
+        }
+
+        // 下载材料
+        function downloadMaterial() {
+            alert('开始下载材料...');
+        }
+
+        // 打开文件选择器
+        function openFilePicker() {
+            alert('打开文件选择器...');
+        }
+
+        // 保存材料
+        function saveMaterials() {
+            alert('保存成功！');
+            closeMainModal();
+        }
+
+        // 预览图片
+        function previewImage(imgContainer) {
+            const img = imgContainer.querySelector('img');
+            previewMaterial('img', img.src);
+        }
+    </script>
+</body>
+</html>

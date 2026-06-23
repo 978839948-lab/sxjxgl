@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>原型导航 - 快速原型库</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #1a1a2e;
+        }
+
+        .app-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        /* 头部区域 */
+        .header {
+            text-align: center;
+            margin-bottom: 48px;
+            color: white;
+        }
+
+        .header-title {
+            font-size: 48px;
+            font-weight: 700;
+            margin-bottom: 16px;
+            text-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+            letter-spacing: -1px;
+        }
+
+        .header-subtitle {
+            font-size: 18px;
+            opacity: 0.9;
+            font-weight: 300;
+        }
+
+        .header-stats {
+            display: flex;
+            justify-content: center;
+            gap: 48px;
+            margin-top: 32px;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 36px;
+            font-weight: 700;
+            display: block;
+        }
+
+        .stat-label {
+            font-size: 14px;
+            opacity: 0.8;
+            margin-top: 4px;
+        }
+
+        /* 搜索和筛选区域 */
+        .controls {
+            background: white;
+            border-radius: 20px;
+            padding: 24px;
+            margin-bottom: 32px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+        }
+
+        .search-box {
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 16px 24px 16px 56px;
+            border: 2px solid #e4e7ed;
+            border-radius: 12px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            font-family: inherit;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 20px;
+            color: #8c8c8c;
+        }
+
+        .filter-tags {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .filter-tag {
+            padding: 8px 20px;
+            border-radius: 20px;
+            border: 2px solid #e4e7ed;
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+            font-weight: 500;
+            color: #606266;
+        }
+
+        .filter-tag:hover {
+            border-color: #667eea;
+            color: #667eea;
+        }
+
+        .filter-tag.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-color: transparent;
+            color: white;
+        }
+
+        /* 原型列表 */
+        .prototypes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+            gap: 24px;
+        }
+
+        .prototype-card {
+            background: white;
+            border-radius: 20px;
+            padding: 28px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .prototype-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transform: scaleX(0);
+            transition: transform 0.3s ease;
+        }
+
+        .prototype-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+        }
+
+        .prototype-card:hover::before {
+            transform: scaleX(1);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 16px;
+        }
+
+        .card-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #1a1a2e;
+            line-height: 1.4;
+            flex: 1;
+        }
+
+        .card-date {
+            font-size: 12px;
+            color: #8c8c8c;
+            background: #f5f7fa;
+            padding: 4px 12px;
+            border-radius: 12px;
+            white-space: nowrap;
+            margin-left: 12px;
+        }
+
+        .card-description {
+            font-size: 14px;
+            color: #606266;
+            line-height: 1.6;
+            margin-bottom: 20px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .card-tags {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .card-tag {
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .card-tag.approval {
+            background: #e6f7ff;
+            color: #1677ff;
+        }
+
+        .card-tag.revoke {
+            background: #fff7e6;
+            color: #fa8c16;
+        }
+
+        .card-tag.sequential {
+            background: #f6ffed;
+            color: #52c41a;
+        }
+
+        .card-tag.ui {
+            background: #f9f0ff;
+            color: #722ed1;
+        }
+
+        .card-actions {
+            display: flex;
+            gap: 12px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 12px 20px;
+            border-radius: 10px;
+            border: none;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            text-align: center;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f5f7fa;
+            color: #606266;
+        }
+
+        .btn-secondary:hover {
+            background: #e4e7ed;
+        }
+
+        /* 空状态 */
+        .empty-state {
+            text-align: center;
+            padding: 80px 20px;
+            color: white;
+        }
+
+        .empty-icon {
+            font-size: 64px;
+            margin-bottom: 24px;
+            opacity: 0.8;
+        }
+
+        .empty-title {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .empty-desc {
+            font-size: 16px;
+            opacity: 0.8;
+        }
+
+        /* 页脚 */
+        .footer {
+            text-align: center;
+            margin-top: 60px;
+            padding-top: 40px;
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            opacity: 0.8;
+            font-size: 14px;
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .header-title {
+                font-size: 32px;
+            }
+
+            .header-stats {
+                gap: 24px;
+            }
+
+            .prototypes-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .card-actions {
+                flex-direction: column;
+            }
+        }
+
+        /* 动画 */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .prototype-card {
+            animation: fadeInUp 0.5s ease forwards;
+        }
+
+        .prototype-card:nth-child(1) { animation-delay: 0.1s; }
+        .prototype-card:nth-child(2) { animation-delay: 0.2s; }
+        .prototype-card:nth-child(3) { animation-delay: 0.3s; }
+        .prototype-card:nth-child(4) { animation-delay: 0.4s; }
+        .prototype-card:nth-child(5) { animation-delay: 0.5s; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="app-container">
+            <!-- 头部 -->
+            <header class="header">
+                <h1 class="header-title">🎨 快速原型库</h1>
+                <p class="header-subtitle">临时需求快速原型与需求文档管理中心</p>
+                <div class="header-stats">
+                    <div class="stat-item">
+                        <span class="stat-number">{{ prototypes.length }}</span>
+                        <span class="stat-label">原型总数</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-number">{{ categories.length - 1 }}</span>
+                        <span class="stat-label">功能分类</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-number">{{ latestDate }}</span>
+                        <span class="stat-label">最近更新</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- 搜索和筛选 -->
+            <div class="controls">
+                <div class="search-box">
+                    <span class="search-icon">🔍</span>
+                    <input 
+                        type="text" 
+                        class="search-input" 
+                        placeholder="搜索原型名称、描述或标签..."
+                        v-model="searchQuery"
+                    >
+                </div>
+                <div class="filter-tags">
+                    <button 
+                        v-for="category in categories" 
+                        :key="category.id"
+                        class="filter-tag"
+                        :class="{ active: selectedCategory === category.id }"
+                        @click="selectedCategory = category.id"
+                    >
+                        {{ category.name }}
+                    </button>
+                </div>
+            </div>
+
+            <!-- 原型列表 -->
+            <div v-if="filteredPrototypes.length > 0" class="prototypes-grid">
+                <div 
+                    v-for="prototype in filteredPrototypes" 
+                    :key="prototype.id"
+                    class="prototype-card"
+                    @click="openPrototype(prototype)"
+                >
+                    <div class="card-header">
+                        <h3 class="card-title">{{ prototype.title }}</h3>
+                        <span class="card-date">{{ prototype.date }}</span>
+                    </div>
+                    <p class="card-description">{{ prototype.description }}</p>
+                    <div class="card-tags">
+                        <span 
+                            v-for="tag in prototype.tags" 
+                            :key="tag"
+                            class="card-tag"
+                            :class="tag"
+                        >
+                            {{ getTagName(tag) }}
+                        </span>
+                    </div>
+                    <div class="card-actions">
+                        <a 
+                            :href="prototype.url" 
+                            class="btn btn-primary"
+                            @click.stop
+                        >
+                            👁️ 预览原型
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 空状态 -->
+            <div v-else class="empty-state">
+                <div class="empty-icon">🔍</div>
+                <h2 class="empty-title">未找到匹配的原型</h2>
+                <p class="empty-desc">请尝试其他搜索关键词或筛选条件</p>
+            </div>
+
+            <!-- 页脚 -->
+            <footer class="footer">
+                <p>💡 提示：点击卡片可快速预览原型 | 所有原型仅用于快速验证和演示</p>
+            </footer>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, computed } = Vue;
+
+        createApp({
+            setup() {
+                // 分类数据
+                const categories = ref([
+                    { id: 'all', name: '全部' },
+                    { id: 'approval', name: '审批流程' },
+                    { id: 'revoke', name: '撤销申请' },
+                    { id: 'sequential', name: '序签功能' },
+                    { id: 'ui', name: '界面设计' }
+                ]);
+
+                // 原型数据（仅包含可交互原型，不包含需求文档）
+                const prototypes = ref([
+                    {
+                        id: 1,
+                        title: '审批系统高保真原型',
+                        description: '包含序签功能和撤销申请功能的完整审批系统原型，支持或签、会签、序签三种审批方式，以及流程未结束和已结束两种场景的撤销申请处理。',
+                        date: '2026-02-05',
+                        url: './prototype.html',
+                        tags: ['approval', 'revoke', 'sequential', 'ui']
+                    }
+                ]);
+
+                // 搜索和筛选状态
+                const searchQuery = ref('');
+                const selectedCategory = ref('all');
+
+                // 标签名称映射
+                const tagNames = {
+                    approval: '审批流程',
+                    revoke: '撤销申请',
+                    sequential: '序签功能',
+                    ui: '界面设计'
+                };
+
+                // 获取标签名称
+                const getTagName = (tag) => tagNames[tag] || tag;
+
+                // 过滤后的原型列表
+                const filteredPrototypes = computed(() => {
+                    return prototypes.value.filter(prototype => {
+                        // 分类筛选
+                        if (selectedCategory.value !== 'all' && !prototype.tags.includes(selectedCategory.value)) {
+                            return false;
+                        }
+
+                        // 搜索筛选
+                        if (searchQuery.value) {
+                            const query = searchQuery.value.toLowerCase();
+                            const matchTitle = prototype.title.toLowerCase().includes(query);
+                            const matchDesc = prototype.description.toLowerCase().includes(query);
+                            const matchTags = prototype.tags.some(tag => 
+                                getTagName(tag).toLowerCase().includes(query)
+                            );
+                            return matchTitle || matchDesc || matchTags;
+                        }
+
+                        return true;
+                    });
+                });
+
+                // 最近更新日期
+                const latestDate = computed(() => {
+                    if (prototypes.value.length === 0) return '-';
+                    const dates = prototypes.value.map(p => p.date);
+                    return dates.sort().reverse()[0];
+                });
+
+                // 打开原型
+                const openPrototype = (prototype) => {
+                    window.open(prototype.url, '_blank');
+                };
+
+                return {
+                    categories,
+                    prototypes,
+                    searchQuery,
+                    selectedCategory,
+                    filteredPrototypes,
+                    latestDate,
+                    getTagName,
+                    openPrototype
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

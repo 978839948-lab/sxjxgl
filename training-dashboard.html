@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>实训教学大屏展示系统</title>
+    <script src="./node_modules/vue/dist/vue.global.js"></script>
+    <script src="./node_modules/echarts/dist/echarts.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #0a1628;
+            color: #fff;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        .dashboard-container {
+            padding: 10px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background: linear-gradient(135deg, #0a1628 0%, #1a2744 100%);
+        }
+        
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            margin-bottom: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .header-title {
+            font-size: 18px;
+            font-weight: 700;
+            background: linear-gradient(90deg, #00d4ff, #7b2cbf);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .header-info {
+            display: flex;
+            gap: 24px;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.7);
+        }
+        
+        .header-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .header-item .value {
+            font-weight: 600;
+            color: #00d4ff;
+        }
+        
+        .main-content {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1.5fr 1.5fr 2fr;
+            gap: 6px;
+            min-height: 0;
+        }
+        
+        .column {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-height: 0;
+        }
+        
+        .card {
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 10px;
+            padding: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            flex: 1;
+        }
+        
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .card-title .badge {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 12px;
+        }
+        
+        .badge-primary { background: linear-gradient(135deg, #00d4ff, #0099cc); }
+        .badge-secondary { background: linear-gradient(135deg, #7b2cbf, #9d4edd); }
+        
+        .realtime-badge {
+            font-size: 11px;
+            color: #22c55e;
+            padding: 2px 8px;
+            background: rgba(34, 197, 94, 0.1);
+            border-radius: 12px;
+        }
+        
+        .schedule-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+        
+        .week-selector {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 6px;
+            padding: 4px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 6px;
+        }
+        
+        .week-selector button {
+            flex: 1;
+            padding: 4px;
+            border: none;
+            background: transparent;
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 11px;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+        
+        .week-selector button.active {
+            background: rgba(0, 212, 255, 0.2);
+            color: #00d4ff;
+            font-weight: 600;
+        }
+        
+        .schedule-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 10px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 6px;
+            margin-bottom: 4px;
+            font-size: 13px;
+        }
+        
+        .schedule-course {
+            font-weight: 500;
+            margin-bottom: 2px;
+        }
+        
+        .schedule-meta {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.5);
+            display: flex;
+            gap: 12px;
+        }
+        
+        .schedule-status {
+            font-size: 11px;
+            padding: 3px 10px;
+            border-radius: 12px;
+        }
+        
+        .status-completed { background: rgba(34, 197, 94, 0.2); color: #22c55e; }
+        .status-current { background: rgba(255, 193, 7, 0.2); color: #ffc107; }
+        .status-pending { background: rgba(108, 117, 125, 0.2); color: #6c757d; }
+        
+        .stats-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        
+        .stat-item {
+            flex: 1;
+            padding: 8px;
+            border-radius: 6px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .stat-item:hover {
+            transform: scale(1.02);
+            opacity: 0.8;
+        }
+        
+        .stat-item.blue { background: rgba(0, 212, 255, 0.1); }
+        .stat-item.green { background: rgba(34, 197, 94, 0.1); }
+        .stat-item.yellow { background: rgba(255, 193, 7, 0.1); }
+        .stat-item.purple { background: rgba(167, 139, 250, 0.1); }
+        
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            display: block;
+        }
+        
+        .stat-label { font-size: 12px; color: rgba(255, 255, 255, 0.6); }
+        
+        .chart-row {
+            flex: 1;
+            display: flex;
+            gap: 4px;
+            min-height: 0;
+        }
+        
+        .chart-box {
+            flex: 1;
+            min-height: 0;
+        }
+        
+        .chart-container {
+            height: 100%;
+        }
+        
+        .room-grid {
+            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            overflow-y: auto;
+        }
+        
+        .room-item {
+            padding: 8px;
+            border-radius: 6px;
+            text-align: center;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .room-item.occupied { background: rgba(255, 193, 7, 0.15); border: 1px solid rgba(255, 193, 7, 0.3); }
+        .room-item.available { background: rgba(34, 197, 94, 0.15); border: 1px solid rgba(34, 197, 94, 0.3); }
+        .room-item.maintenance { background: rgba(249, 115, 22, 0.15); border: 1px solid rgba(249, 115, 22, 0.3); }
+        
+        .room-number { font-weight: 600; font-size: 14px; }
+        .room-course { font-size: 11px; color: rgba(255, 255, 255, 0.6); margin-top: 2px; }
+        .room-time { font-size: 10px; color: rgba(255, 255, 255, 0.4); margin-top: 2px; }
+        
+        .room-filter {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+        
+        .filter-btn {
+            flex: 1;
+            padding: 6px;
+            border-radius: 6px;
+            text-align: center;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+        
+        .filter-btn.all { background: rgba(34, 197, 94, 0.1); color: #22c55e; }
+        .filter-btn.maintenance { background: rgba(249, 115, 22, 0.1); color: #f97316; }
+        .filter-btn.occupied { background: rgba(255, 193, 7, 0.1); color: #ffc107; }
+        .filter-btn.active { border-color: currentColor; font-weight: 600; }
+        
+        .student-card {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 6px;
+            flex: 1.5;
+            min-height: 0;
+        }
+        
+        .student-qr {
+            width: 25%;
+            min-width: 25%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+        
+        .qr-code {
+            width: 100px;
+            height: 100px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.7);
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.1), rgba(123, 44, 191, 0.1));
+        }
+        
+        .qr-title {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.7);
+            text-align: center;
+        }
+        
+        .student-chart {
+            flex: 1;
+            min-width: 0;
+            height: 100%;
+        }
+        
+        .room-card {
+            flex: 3;
+        }
+        
+        .video-card {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex: 3.5;
+        }
+
+        .video-content-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-height: 0;
+        }
+
+        .video-display {
+            flex: 1;
+            background: #000;
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .video-display .video-poster { 
+            font-size: 40px; 
+            opacity: 0.3; 
+        }
+
+        .video-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .video-play-btn {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(0, 212, 255, 0.8);
+            color: #fff;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .video-info-small {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 8px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 6px;
+        }
+
+        .video-info-small .video-title { 
+            font-size: 13px; 
+            font-weight: 500; 
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .video-controls-small {
+            display: flex;
+            gap: 6px;
+        }
+
+        .video-controls-small button {
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            border: none;
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            font-size: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .video-list-scroll {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .video-item-mini {
+            padding: 3px 6px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.03);
+            cursor: pointer;
+            border: 1px solid transparent;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .video-item-mini.active { 
+            border-color: #00d4ff; 
+            background: rgba(0, 212, 255, 0.1); 
+        }
+
+        .video-item-num {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 8px;
+        }
+
+        .video-item-mini .video-item-title { 
+            font-size: 8px; 
+            white-space: nowrap; 
+            overflow: hidden; 
+            text-overflow: ellipsis; 
+            flex: 1;
+        }
+
+        .video-section {
+            grid-column: span 3;
+            display: flex;
+            flex-direction: row;
+            gap: 8px;
+            padding: 6px;
+        }
+        
+        .video-player {
+            flex: 3;
+            background: #000;
+            border-radius: 6px;
+            position: relative;
+            overflow: hidden;
+            height: 80px;
+        }
+        
+        .video-content {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        }
+        
+        .video-poster { font-size: 28px; opacity: 0.3; }
+        
+        .video-controls {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            gap: 8px;
+        }
+        
+        .video-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255, 255, 255, 0.2);
+            color: #fff;
+            font-size: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .video-btn.play {
+            width: 36px;
+            height: 36px;
+            background: #00d4ff;
+        }
+        
+        .video-info {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 4px 8px;
+            background: linear-gradient(transparent, rgba(0, 0, 0, 0.8));
+        }
+        
+        .video-title { font-size: 10px; font-weight: 500; }
+        .video-meta { font-size: 7px; color: rgba(255, 255, 255, 0.5); }
+        
+        .video-playlist {
+            flex: 2;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 4px;
+            overflow-y: auto;
+        }
+        
+        .video-item {
+            padding: 4px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.03);
+            cursor: pointer;
+            border: 1px solid transparent;
+        }
+        
+        .video-item.active { border-color: #00d4ff; background: rgba(0, 212, 255, 0.1); }
+        .video-item-title { font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .video-item-duration { font-size: 7px; color: rgba(255, 255, 255, 0.5); margin-top: 1px; }
+        
+        .scrollbar::-webkit-scrollbar { width: 4px; height: 4px; }
+        .scrollbar::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.05); }
+        .scrollbar::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 2px; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="dashboard-container">
+            <header class="header">
+                <h1 class="header-title">⚡ 实训教学大屏展示系统</h1>
+                <div class="header-info">
+                    <div class="header-item">📅 {{ currentDate }}</div>
+                    <div class="header-item">⏰ {{ currentTime }}</div>
+                    <div class="header-item">数据更新: <span class="value">{{ lastUpdate }}</span></div>
+                </div>
+            </header>
+            
+            <div class="main-content">
+                <div class="column">
+                    <div class="card">
+                        <div class="card-header">
+                            <h2 class="card-title">本周实训教学安排 <span class="badge badge-primary">常规</span></h2>
+                        </div>
+                        <div class="week-selector">
+                            <button v-for="(day, index) in weekDays" :key="index" 
+                                :class="{active: selectedRegularDay === index}" 
+                                @click="selectedRegularDay = index">
+                                {{ day }}
+                            </button>
+                        </div>
+                        <div class="schedule-list scrollbar">
+                            <div v-for="item in filteredRegularSchedule" :key="item.id" class="schedule-item">
+                                <div>
+                                    <div class="schedule-course">{{ item.course }}</div>
+                                    <div class="schedule-meta">
+                                        <span>{{ item.date }}</span>
+                                        <span>{{ item.location }}</span>
+                                    </div>
+                                </div>
+                                <span class="schedule-status" :class="'status-' + item.status">{{ item.statusText }}</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header">
+                            <h2 class="card-title">本周147培训教学安排 <span class="badge badge-secondary">培训</span></h2>
+                        </div>
+                        <div class="week-selector">
+                            <button v-for="(day, index) in weekDays" :key="index" 
+                                :class="{active: selectedTrainingDay === index}" 
+                                @click="selectedTrainingDay = index">
+                                {{ day }}
+                            </button>
+                        </div>
+                        <div class="schedule-list scrollbar">
+                            <div v-for="item in filteredTrainingSchedule" :key="item.id" class="schedule-item">
+                                <div>
+                                    <div class="schedule-course">{{ item.course }}</div>
+                                    <div class="schedule-meta">
+                                        <span>{{ item.date }}</span>
+                                        <span>{{ item.location }}</span>
+                                    </div>
+                                </div>
+                                <span class="schedule-status" :class="'status-' + item.status">{{ item.statusText }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="column">
+                    <div class="card">
+                        <div class="card-header">
+                            <h2 class="card-title">常规实训课时完成度</h2>
+                            <span class="realtime-badge">实时更新</span>
+                        </div>
+                        <div class="stats-row">
+                            <div class="stat-item blue">
+                                <span class="stat-value" style="color:#00d4ff">{{ regularWeeklyHours }}</span>
+                                <span class="stat-label">本周课时</span>
+                            </div>
+                            <div class="stat-item green">
+                                <span class="stat-value" style="color:#22c55e">{{ regularSemesterTotal }}</span>
+                                <span class="stat-label">本学期总课时</span>
+                            </div>
+                            <div class="stat-item yellow">
+                                <span class="stat-value" style="color:#ffc107">{{ regularYearTotal }}</span>
+                                <span class="stat-label">本学年总课时</span>
+                            </div>
+                        </div>
+                        <div class="chart-row">
+                            <div class="chart-box">
+                                <div class="chart-container" ref="regularPieChart"></div>
+                            </div>
+                            <div class="chart-box">
+                                <div class="chart-container" ref="regularBarChart"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header">
+                            <h2 class="card-title">147培训课时完成度</h2>
+                            <span class="realtime-badge">实时更新</span>
+                        </div>
+                        <div class="stats-row">
+                            <div class="stat-item purple">
+                                <span class="stat-value" style="color:#a78bfa">{{ trainingWeeklyHours }}</span>
+                                <span class="stat-label">本周课时</span>
+                            </div>
+                            <div class="stat-item green">
+                                <span class="stat-value" style="color:#22c55e">{{ trainingSemesterTotal }}</span>
+                                <span class="stat-label">本学期总课时</span>
+                            </div>
+                            <div class="stat-item yellow">
+                                <span class="stat-value" style="color:#ffc107">{{ trainingYearTotal }}</span>
+                                <span class="stat-label">本学年总课时</span>
+                            </div>
+                        </div>
+                        <div class="chart-row">
+                            <div class="chart-box">
+                                <div class="chart-container" ref="trainingPieChart"></div>
+                            </div>
+                            <div class="chart-box">
+                                <div class="chart-container" ref="trainingBarChart"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="column">
+                    <div class="card room-card">
+                        <div class="card-header">
+                            <h2 class="card-title">今日实训室使用情况</h2>
+                            <span class="realtime-badge">实时监控</span>
+                        </div>
+                        <div class="stats-row">
+                            <div class="stat-item green" @click="roomFilter = 'all'">
+                                <span class="stat-value" style="color:#22c55e">{{ roomStatusList.length }}</span>
+                                <span class="stat-label">全部实训室</span>
+                            </div>
+                            <div class="stat-item yellow" @click="roomFilter = 'maintenance'">
+                                <span class="stat-value" style="color:#f97316">{{ maintenanceRooms }}</span>
+                                <span class="stat-label">报修停用</span>
+                            </div>
+                            <div class="stat-item blue" @click="roomFilter = 'occupied'">
+                                <span class="stat-value" style="color:#ffc107">{{ roomStatusList.length - availableRooms - maintenanceRooms }}</span>
+                                <span class="stat-label">使用中</span>
+                            </div>
+                        </div>
+                        <div class="room-grid scrollbar">
+                            <div v-for="room in filteredRooms" :key="room.id" class="room-item" :class="room.status">
+                                <div class="room-number">{{ room.number }}</div>
+                                <div class="room-course">{{ room.course }}</div>
+                                <div v-if="room.status === 'occupied' && room.classInfo" class="room-course">{{ room.classInfo }}</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card video-card">
+                        <div class="card-header">
+                            <h2 class="card-title">安全规范操作视频</h2>
+                            <span class="realtime-badge">滚动播放</span>
+                        </div>
+                        <div class="video-content-area">
+                            <div class="video-display">
+                                <div class="video-poster">🎬</div>
+                                <div class="video-overlay">
+                                    <button class="video-play-btn" @click="togglePlay">{{ isPlaying ? '⏸' : '▶' }}</button>
+                                </div>
+                            </div>
+                            <div class="video-info-small">
+                                <div class="video-title">{{ currentVideo.title }}</div>
+                                <div class="video-controls-small">
+                                    <button @click="prevVideo">⏮</button>
+                                    <button @click="nextVideo">⏭</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card student-card">
+                        <div class="student-qr">
+                            <div class="qr-code">QR</div>
+                            <div class="qr-title">扫码查阅课程完成度</div>
+                        </div>
+                        <div class="student-chart">
+                            <div class="chart-container" ref="studentStatsChart"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, computed, onMounted } = Vue;
+
+        createApp({
+            setup() {
+                const currentDate = ref('');
+                const currentTime = ref('');
+                const lastUpdate = ref('刚刚');
+                
+                const regularWeeklyHours = ref(24);
+                const regularSemesterCompleted = ref(320);
+                const regularSemesterRemaining = ref(160);
+                const regularSemesterTotal = computed(() => regularSemesterCompleted.value + regularSemesterRemaining.value);
+                const regularYearTotal = ref(960);
+                
+                const trainingWeeklyHours = ref(12);
+                const trainingSemesterCompleted = ref(180);
+                const trainingSemesterRemaining = ref(60);
+                const trainingSemesterTotal = computed(() => trainingSemesterCompleted.value + trainingSemesterRemaining.value);
+                const trainingYearTotal = ref(480);
+                
+                const roomFilter = ref('all');
+                
+                const weekDays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+                const today = new Date();
+                const todayDayIndex = today.getDay() === 0 ? 6 : today.getDay() - 1;
+                
+                const selectedRegularDay = ref(todayDayIndex);
+                const selectedTrainingDay = ref(todayDayIndex);
+                
+                const studentGradeStats = ref([
+                    { grade: '大一', intern: 35, training: 86, license: 0 },
+                    { grade: '大二', intern: 48, training: 92, license: 28 },
+                    { grade: '大三', intern: 43, training: 80, license: 61 }
+                ]);
+                
+                const regularYearStats = ref([
+                    { year: '23-24学年', value: 890 },
+                    { year: '24-25学年', value: 960 },
+                    { year: '25-26学年', value: 980 }
+                ]);
+                
+                const trainingYearStats = ref([
+                    { year: '23-24学年', value: 450 },
+                    { year: '24-25学年', value: 480 },
+                    { year: '25-26学年', value: 520 }
+                ]);
+                
+                const regularSchedule = ref([
+                    { id: 1, course: '机械设计基础', date: '周一', time: '08:00-12:00', location: '实训楼A-101', status: 'completed', statusText: '已完成' },
+                    { id: 2, course: '数控加工技术', date: '周二', time: '08:00-12:00', location: '实训楼B-203', status: 'current', statusText: '进行中' },
+                    { id: 3, course: 'CAD绘图实训', date: '周二', time: '14:00-18:00', location: '实训楼A-301', status: 'current', statusText: '进行中' },
+                    { id: 4, course: '电气控制实训', date: '周二', time: '08:00-12:00', location: '实训楼C-102', status: 'pending', statusText: '待开始' },
+                    { id: 5, course: '机械装配实训', date: '周二', time: '14:00-18:00', location: '实训楼B-105', status: 'pending', statusText: '待开始' },
+                    { id: 6, course: '电工电子实训', date: '周三', time: '08:00-12:00', location: '实训楼C-102', status: 'pending', statusText: '待开始' },
+                    { id: 7, course: '液压与气动', date: '周四', time: '08:00-12:00', location: '实训楼B-105', status: 'pending', statusText: '待开始' },
+                    { id: 8, course: '模具设计实训', date: '周五', time: '08:00-12:00', location: '实训楼A-201', status: 'pending', statusText: '待开始' }
+                ]);
+                
+                const trainingSchedule = ref([
+                    { id: 1, course: '安全生产培训', date: '周一', time: '14:00-16:00', location: '培训中心101', status: 'completed', statusText: '已完成' },
+                    { id: 2, course: '设备操作规范', date: '周二', time: '09:00-11:00', location: '培训中心102', status: 'current', statusText: '进行中' },
+                    { id: 3, course: '质量控制管理', date: '周二', time: '14:00-16:00', location: '培训中心101', status: 'current', statusText: '进行中' },
+                    { id: 4, course: '安全防护知识', date: '周二', time: '09:00-11:00', location: '培训中心201', status: 'pending', statusText: '待开始' },
+                    { id: 5, course: '应急处理培训', date: '周二', time: '14:00-16:00', location: '培训中心202', status: 'pending', statusText: '待开始' },
+                    { id: 6, course: '精益生产', date: '周三', time: '09:00-12:00', location: '培训中心201', status: 'pending', statusText: '待开始' },
+                    { id: 7, course: '设备维护保养', date: '周四', time: '14:00-16:00', location: '培训中心101', status: 'pending', statusText: '待开始' },
+                    { id: 8, course: '工艺改进培训', date: '周五', time: '09:00-12:00', location: '培训中心102', status: 'pending', statusText: '待开始' }
+                ]);
+                
+                const filteredRegularSchedule = computed(() => {
+                    const selectedDay = weekDays[selectedRegularDay.value];
+                    return regularSchedule.value.filter(item => item.date === selectedDay);
+                });
+                
+                const filteredTrainingSchedule = computed(() => {
+                    const selectedDay = weekDays[selectedTrainingDay.value];
+                    return trainingSchedule.value.filter(item => item.date === selectedDay);
+                });
+                
+                const roomStatusList = ref([
+                    { id: 1, number: 'A-101', course: '机械设计', classInfo: '机电2401', time: '08:00-12:00', status: 'occupied' },
+                    { id: 2, number: 'A-102', course: '空闲', time: '-', status: 'available' },
+                    { id: 3, number: 'A-103', course: 'CAD绘图', classInfo: '机电2402', time: '08:00-12:00', status: 'occupied' },
+                    { id: 4, number: 'B-201', course: '数控加工', classInfo: '数控2401', time: '14:00-18:00', status: 'occupied' },
+                    { id: 5, number: 'B-202', course: '设备维修中', time: '-', status: 'maintenance' },
+                    { id: 6, number: 'B-203', course: '空闲', time: '-', status: 'available' },
+                    { id: 7, number: 'C-101', course: '电工实训', classInfo: '电气2401', time: '08:00-12:00', status: 'occupied' },
+                    { id: 8, number: 'C-102', course: 'PLC编程', classInfo: '电气2402', time: '14:00-18:00', status: 'occupied' },
+                    { id: 9, number: 'C-103', course: '空闲', time: '-', status: 'available' }
+                ]);
+                
+                const availableRooms = computed(() => roomStatusList.value.filter(r => r.status === 'available').length);
+                const maintenanceRooms = computed(() => roomStatusList.value.filter(r => r.status === 'maintenance').length);
+                
+                const filteredRooms = computed(() => {
+                    if (roomFilter.value === 'maintenance') return roomStatusList.value.filter(r => r.status === 'maintenance');
+                    if (roomFilter.value === 'occupied') return roomStatusList.value.filter(r => r.status === 'occupied');
+                    return roomStatusList.value;
+                });
+                
+                const showStudentProfile = ref(false);
+                const currentStudent = ref({
+                    name: '张三',
+                    id: '2024001',
+                    major: '机械设计制造',
+                    class: '机电2401',
+                    avatar: '👤'
+                });
+                
+                const videoList = ref([
+                    { id: 1, title: '实训室安全操作规程', duration: '05:30', views: '1,234' },
+                    { id: 2, title: '电气设备安全注意事项', duration: '08:15', views: '856' },
+                    { id: 3, title: '消防器材使用方法', duration: '06:45', views: '2,103' },
+                    { id: 4, title: '化学品安全管理', duration: '10:20', views: '567' },
+                    { id: 5, title: '机械设备操作规范', duration: '07:30', views: '1,542' },
+                    { id: 6, title: '应急救援演练', duration: '12:00', views: '987' }
+                ]);
+                
+                const currentVideoIndex = ref(0);
+                const isPlaying = ref(true);
+                
+                const currentVideo = computed(() => videoList.value[currentVideoIndex.value]);
+                
+                const regularPieChart = ref(null);
+                const regularBarChart = ref(null);
+                const trainingPieChart = ref(null);
+                const trainingBarChart = ref(null);
+                const studentProgressChart = ref(null);
+                const studentStatsChart = ref(null);
+                
+                const updateTime = () => {
+                    const now = new Date();
+                    currentDate.value = now.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+                    currentTime.value = now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                };
+                
+                const simulateScan = () => {
+                    showStudentProfile.value = !showStudentProfile.value;
+                    if (showStudentProfile.value) {
+                        setTimeout(() => initStudentChart(), 100);
+                    }
+                };
+                
+                const initCharts = () => {
+                    const regPie = echarts.init(regularPieChart.value);
+                    regPie.setOption({
+                        tooltip: { trigger: 'item', formatter: '{b}: {c}课时 ({d}%)' },
+                        legend: { bottom: 0, textStyle: { color: '#fff', fontSize: 8 } },
+                        series: [{
+                            type: 'pie', radius: ['40%', '70%'],
+                            data: [
+                                { value: regularSemesterCompleted.value, name: '已完成', itemStyle: { color: '#22c55e' } },
+                                { value: regularSemesterRemaining.value, name: '剩余', itemStyle: { color: '#ffc107' } }
+                            ],
+                            label: { show: false },
+                            itemStyle: { borderRadius: 4, borderWidth: 1 }
+                        }]
+                    });
+                    
+                    const regBar = echarts.init(regularBarChart.value);
+                    regBar.setOption({
+                        tooltip: { trigger: 'axis', formatter: '{b}: {c}课时' },
+                        grid: { left: '5%', right: '5%', bottom: '15%', top: '10%' },
+                        xAxis: { 
+                            type: 'category', 
+                            data: regularYearStats.value.map(i => i.year), 
+                            axisLabel: { color: '#fff', fontSize: 10 },
+                            axisLine: { show: false },
+                            axisTick: { show: false }
+                        },
+                        yAxis: { 
+                            type: 'value', 
+                            show: false,
+                            splitLine: { show: false }
+                        },
+                        series: [{
+                            type: 'bar', 
+                            data: regularYearStats.value.map(i => i.value),
+                            itemStyle: { color: '#00d4ff', borderRadius: [2, 2, 0, 0] },
+                            barWidth: '40%',
+                            label: { 
+                                show: true, 
+                                position: 'top', 
+                                color: '#fff', 
+                                fontSize: 10,
+                                fontWeight: 'bold'
+                            }
+                        }]
+                    });
+                    
+                    const trainPie = echarts.init(trainingPieChart.value);
+                    trainPie.setOption({
+                        tooltip: { trigger: 'item', formatter: '{b}: {c}课时 ({d}%)' },
+                        legend: { bottom: 0, textStyle: { color: '#fff', fontSize: 8 } },
+                        series: [{
+                            type: 'pie', radius: ['40%', '70%'],
+                            data: [
+                                { value: trainingSemesterCompleted.value, name: '已完成', itemStyle: { color: '#22c55e' } },
+                                { value: trainingSemesterRemaining.value, name: '剩余', itemStyle: { color: '#ffc107' } }
+                            ],
+                            label: { show: false },
+                            itemStyle: { borderRadius: 4, borderWidth: 1 }
+                        }]
+                    });
+                    
+                    const trainBar = echarts.init(trainingBarChart.value);
+                    trainBar.setOption({
+                        tooltip: { trigger: 'axis', formatter: '{b}: {c}课时' },
+                        grid: { left: '5%', right: '5%', bottom: '15%', top: '10%' },
+                        xAxis: { 
+                            type: 'category', 
+                            data: trainingYearStats.value.map(i => i.year), 
+                            axisLabel: { color: '#fff', fontSize: 10 },
+                            axisLine: { show: false },
+                            axisTick: { show: false }
+                        },
+                        yAxis: { 
+                            type: 'value', 
+                            show: false,
+                            splitLine: { show: false }
+                        },
+                        series: [{
+                            type: 'bar', 
+                            data: trainingYearStats.value.map(i => i.value),
+                            itemStyle: { color: '#a78bfa', borderRadius: [2, 2, 0, 0] },
+                            barWidth: '40%',
+                            label: { 
+                                show: true, 
+                                position: 'top', 
+                                color: '#fff', 
+                                fontSize: 10,
+                                fontWeight: 'bold'
+                            }
+                        }]
+                    });
+                    
+                    const studentBar = echarts.init(studentStatsChart.value);
+                    studentBar.setOption({
+                        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                        legend: { 
+                            show: true, 
+                            bottom: 0, 
+                            left: 'center',
+                            orient: 'horizontal',
+                            textStyle: { color: '#fff', fontSize: 8 },
+                            data: ['实习人数', '实训人数', '执照培训']
+                        },
+                        grid: { left: '10%', right: '5%', bottom: '20%', top: '5%' },
+                        xAxis: { 
+                            type: 'value', 
+                            show: false,
+                            splitLine: { show: false }
+                        },
+                        yAxis: { 
+                            type: 'category', 
+                            data: studentGradeStats.value.map(i => i.grade), 
+                            axisLabel: { color: '#fff', fontSize: 10 },
+                            axisLine: { show: false },
+                            axisTick: { show: false }
+                        },
+                        series: [
+                            {
+                                type: 'bar', 
+                                name: '实习人数',
+                                stack: 'total',
+                                data: studentGradeStats.value.map(i => i.intern),
+                                itemStyle: { color: '#00d4ff' },
+                                barWidth: '50%',
+                                label: { show: true, position: 'inside', color: '#fff', fontSize: 8 }
+                            },
+                            {
+                                type: 'bar', 
+                                name: '实训人数',
+                                stack: 'total',
+                                data: studentGradeStats.value.map(i => i.training),
+                                itemStyle: { color: '#22c55e' },
+                                barWidth: '50%',
+                                label: { show: true, position: 'inside', color: '#fff', fontSize: 8 }
+                            },
+                            {
+                                type: 'bar', 
+                                name: '执照培训',
+                                stack: 'total',
+                                data: studentGradeStats.value.map(i => i.license),
+                                itemStyle: { color: '#a78bfa' },
+                                barWidth: '50%',
+                                label: { show: true, position: 'inside', color: '#fff', fontSize: 8 }
+                            }
+                        ]
+                    });
+                    
+                    window.addEventListener('resize', () => {
+                        regPie.resize();
+                        regBar.resize();
+                        trainPie.resize();
+                        trainBar.resize();
+                        studentBar.resize();
+                        if (studentProgressChart.value) echarts.getInstanceByDom(studentProgressChart.value)?.resize();
+                    });
+                };
+                
+                const initStudentChart = () => {
+                    if (!studentProgressChart.value) return;
+                    const chart = echarts.init(studentProgressChart.value);
+                    chart.setOption({
+                        tooltip: { trigger: 'axis' },
+                        grid: { left: '5%', right: '5%', bottom: '5%', top: '10%' },
+                        xAxis: { type: 'category', data: ['机械设计', '数控加工', 'CAD绘图', '电工电子', '液压气动'], axisLabel: { color: '#fff', fontSize: 8 } },
+                        yAxis: { type: 'value', max: 100, axisLabel: { color: '#fff', fontSize: 8 } },
+                        series: [{
+                            type: 'bar', stack: 'total', name: '已完成', data: [100, 80, 100, 60, 40], itemStyle: { color: '#22c55e' }
+                        }, {
+                            type: 'bar', stack: 'total', name: '进行中', data: [0, 20, 0, 30, 50], itemStyle: { color: '#ffc107' }
+                        }, {
+                            type: 'bar', stack: 'total', name: '未开始', data: [0, 0, 0, 10, 10], itemStyle: { color: '#6c757d' }
+                        }]
+                    });
+                };
+                
+                const togglePlay = () => { isPlaying.value = !isPlaying.value; };
+                const prevVideo = () => { currentVideoIndex.value = (currentVideoIndex.value - 1 + videoList.value.length) % videoList.value.length; };
+                const nextVideo = () => { currentVideoIndex.value = (currentVideoIndex.value + 1) % videoList.value.length; };
+                const playVideo = (index) => { currentVideoIndex.value = index; isPlaying.value = true; };
+                
+                onMounted(() => {
+                    updateTime();
+                    setInterval(updateTime, 1000);
+                    setInterval(() => { lastUpdate.value = '刚刚'; }, 60000);
+                    setTimeout(initCharts, 100);
+                });
+                
+                return {
+                    currentDate, currentTime, lastUpdate,
+                    regularWeeklyHours, regularSemesterTotal, regularYearTotal,
+                    trainingWeeklyHours, trainingSemesterTotal, trainingYearTotal,
+                    regularSchedule, trainingSchedule,
+                    weekDays, selectedRegularDay, selectedTrainingDay, filteredRegularSchedule, filteredTrainingSchedule,
+                    roomFilter, roomStatusList, availableRooms, maintenanceRooms, filteredRooms,
+                    showStudentProfile, currentStudent,
+                    videoList, currentVideoIndex, currentVideo, isPlaying,
+                    regularPieChart, regularBarChart, trainingPieChart, trainingBarChart, studentProgressChart, studentStatsChart,
+                    simulateScan, togglePlay, prevVideo, nextVideo, playVideo
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>教师考勤查询</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(180deg, #f5f7fa 0%, #e8ecf1 100%);
+            min-height: 100vh;
+            color: #1a1a2e;
+        }
+
+        .app-container {
+            max-width: 480px;
+            margin: 0 auto;
+            min-height: 100vh;
+            background: #f5f7fa;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* 头部导航 */
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            position: relative;
+            box-shadow: 0 4px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .header-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+
+        /* Tab切换 */
+        .tab-container {
+            display: flex;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            padding: 4px;
+            backdrop-filter: blur(10px);
+        }
+
+        .tab-item {
+            flex: 1;
+            padding: 10px 16px;
+            text-align: center;
+            font-size: 14px;
+            font-weight: 500;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .tab-item.active {
+            background: white;
+            color: #667eea;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        /* 日期导航 */
+        .date-nav {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 20px;
+            background: white;
+            margin: 16px;
+            border-radius: 16px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+        }
+
+        .nav-arrow {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: #f5f7fa;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 18px;
+            color: #606266;
+        }
+
+        .nav-arrow:hover {
+            background: #e4e7ed;
+        }
+
+        .nav-arrow.disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .date-display {
+            text-align: center;
+            cursor: pointer;
+            padding: 8px 16px;
+            border-radius: 8px;
+            transition: background 0.3s ease;
+        }
+
+        .date-display:hover {
+            background: #f5f7fa;
+        }
+
+        .date-text {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1a1a2e;
+        }
+
+        .date-weekday {
+            font-size: 13px;
+            color: #8c8c8c;
+            margin-top: 2px;
+        }
+
+        /* 场景切换按钮 */
+        .scene-switch {
+            display: flex;
+            gap: 8px;
+            padding: 0 16px;
+            margin-bottom: 16px;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+
+        .scene-switch::-webkit-scrollbar {
+            display: none;
+        }
+
+        .scene-btn {
+            padding: 8px 16px;
+            border-radius: 20px;
+            border: 1px solid #e4e7ed;
+            background: white;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+            color: #606266;
+        }
+
+        .scene-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-color: transparent;
+        }
+
+        /* 打卡卡片 */
+        .cards-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            padding: 0 16px;
+            margin-bottom: 16px;
+        }
+
+        .check-card {
+            background: white;
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+            transition: all 0.3s ease;
+        }
+
+        .check-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+        }
+
+        .card-label {
+            font-size: 13px;
+            color: #8c8c8c;
+            margin-bottom: 8px;
+        }
+
+        .card-time {
+            font-size: 28px;
+            font-weight: 700;
+            color: #1a1a2e;
+            margin-bottom: 12px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .card-time.missing {
+            color: #c0c4cc;
+            font-size: 20px;
+        }
+
+        .card-status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .status-normal {
+            background: #f6ffed;
+            color: #52c41a;
+        }
+
+        .status-late {
+            background: #fff7e6;
+            color: #fa8c16;
+        }
+
+        .status-early {
+            background: #fff7e6;
+            color: #fa8c16;
+        }
+
+        .status-leave {
+            background: #e6f7ff;
+            color: #1677ff;
+        }
+
+        .status-out {
+            background: #f9f0ff;
+            color: #722ed1;
+        }
+
+        .status-missing {
+            background: #fff1f0;
+            color: #f5222d;
+        }
+
+        .status-trip {
+            background: #f0f9ff;
+            color: #0ea5e9;
+        }
+
+        /* 打卡记录列表 */
+        .records-section {
+            background: white;
+            border-radius: 16px;
+            margin: 0 16px 16px;
+            padding: 20px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+        }
+
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #1a1a2e;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .timeline {
+            position: relative;
+            padding-left: 24px;
+        }
+
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 7px;
+            top: 8px;
+            bottom: 8px;
+            width: 2px;
+            background: #e4e7ed;
+        }
+
+        .timeline-item {
+            position: relative;
+            padding-bottom: 20px;
+        }
+
+        .timeline-item:last-child {
+            padding-bottom: 0;
+        }
+
+        .timeline-dot {
+            position: absolute;
+            left: -24px;
+            top: 4px;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 3px solid white;
+            box-shadow: 0 0 0 2px currentColor;
+            z-index: 1;
+        }
+
+        .dot-normal {
+            background: #52c41a;
+            color: #52c41a;
+        }
+
+        .dot-abnormal {
+            background: #fa8c16;
+            color: #fa8c16;
+        }
+
+        .dot-leave {
+            background: #1677ff;
+            color: #1677ff;
+        }
+
+        .dot-missing {
+            background: #f5222d;
+            color: #f5222d;
+        }
+
+        .dot-trip {
+            background: #0ea5e9;
+            color: #0ea5e9;
+        }
+
+        .dot-out {
+            background: #722ed1;
+            color: #722ed1;
+        }
+
+        .timeline-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .timeline-main {
+            flex: 1;
+        }
+
+        .timeline-time {
+            font-size: 16px;
+            font-weight: 600;
+            color: #1a1a2e;
+            margin-bottom: 4px;
+        }
+
+        .timeline-type {
+            font-size: 14px;
+            color: #606266;
+            margin-bottom: 2px;
+        }
+
+        .timeline-location {
+            font-size: 12px;
+            color: #8c8c8c;
+        }
+
+        .timeline-status {
+            font-size: 13px;
+            color: #8c8c8c;
+            text-align: right;
+        }
+
+        .timeline-status.abnormal {
+            color: #fa8c16;
+        }
+
+        .timeline-status.leave {
+            color: #1677ff;
+        }
+
+        .timeline-status.missing {
+            color: #f5222d;
+        }
+
+        /* 月度报表样式 */
+        .monthly-header {
+            background: white;
+            border-radius: 16px;
+            margin: 0 16px 16px;
+            padding: 24px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+            display: flex;
+            align-items: center;
+            gap: 24px;
+        }
+
+        .attendance-rate {
+            position: relative;
+            width: 120px;
+            height: 120px;
+            flex-shrink: 0;
+        }
+
+        .rate-circle {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: conic-gradient(#52c41a 0deg, #52c41a calc(var(--rate) * 3.6deg), #e4e7ed calc(var(--rate) * 3.6deg));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .rate-circle::before {
+            content: '';
+            position: absolute;
+            width: 90px;
+            height: 90px;
+            background: white;
+            border-radius: 50%;
+        }
+
+        .rate-text {
+            position: relative;
+            z-index: 1;
+            font-size: 28px;
+            font-weight: 700;
+            color: #1a1a2e;
+        }
+
+        .rate-label {
+            font-size: 12px;
+            color: #8c8c8c;
+            text-align: center;
+            margin-top: 8px;
+        }
+
+        .monthly-stats {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .stat-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .stat-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+
+        .stat-icon.blue {
+            background: #e6f7ff;
+        }
+
+        .stat-icon.green {
+            background: #f6ffed;
+        }
+
+        .stat-info {
+            flex: 1;
+        }
+
+        .stat-label-text {
+            font-size: 13px;
+            color: #8c8c8c;
+        }
+
+        .stat-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: #1a1a2e;
+        }
+
+        .stat-unit {
+            font-size: 13px;
+            color: #8c8c8c;
+            margin-left: 2px;
+        }
+
+        /* 考勤分类统计 */
+        .category-stats {
+            background: white;
+            border-radius: 16px;
+            margin: 0 16px 16px;
+            padding: 20px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+        }
+
+        .category-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+
+        .category-item {
+            text-align: center;
+            padding: 16px 8px;
+            border-radius: 12px;
+            background: #f5f7fa;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .category-item:hover {
+            background: #e4e7ed;
+        }
+
+        .category-name {
+            font-size: 12px;
+            color: #606266;
+            margin-bottom: 8px;
+        }
+
+        .category-value {
+            font-size: 24px;
+            font-weight: 700;
+        }
+
+        .category-value.red {
+            color: #f5222d;
+        }
+
+        .category-value.blue {
+            color: #1677ff;
+        }
+
+        .category-value.gray {
+            color: #8c8c8c;
+        }
+
+        .category-value.green {
+            color: #52c41a;
+        }
+
+        .category-value.orange {
+            color: #fa8c16;
+        }
+
+        .category-unit {
+            font-size: 12px;
+            color: #8c8c8c;
+            margin-left: 2px;
+        }
+
+        /* 日历 */
+        .calendar-section {
+            background: white;
+            border-radius: 16px;
+            margin: 0 16px;
+            padding: 20px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+        }
+
+        .calendar-header {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            text-align: center;
+            margin-bottom: 12px;
+        }
+
+        .calendar-weekday {
+            font-size: 12px;
+            color: #8c8c8c;
+            padding: 8px;
+        }
+
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 8px;
+        }
+
+        .calendar-day {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .calendar-day:hover {
+            background: #f5f7fa;
+        }
+
+        .calendar-day.other-month {
+            color: #c0c4cc;
+        }
+
+        .calendar-day.today {
+            border: 2px solid #667eea;
+        }
+
+        .calendar-day.normal {
+            background: #f6ffed;
+            color: #52c41a;
+        }
+
+        .calendar-day.abnormal {
+            background: #fff1f0;
+            color: #f5222d;
+        }
+
+        .calendar-day.leave {
+            background: #e6f7ff;
+            color: #1677ff;
+        }
+
+        .calendar-day.trip {
+            background: #f0f9ff;
+            color: #0ea5e9;
+        }
+
+        .calendar-day.rest {
+            background: #f5f5f5;
+            color: #8c8c8c;
+        }
+
+        .calendar-day.holiday {
+            background: #fff7e6;
+            color: #faad14;
+        }
+
+        /* 日期选择弹窗 */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal-content {
+            background: white;
+            width: 100%;
+            max-width: 480px;
+            border-radius: 20px 20px 0 0;
+            padding: 24px;
+            transform: translateY(100%);
+            transition: transform 0.3s ease;
+        }
+
+        .modal-overlay.active .modal-content {
+            transform: translateY(0);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .modal-close {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: #f5f7fa;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 18px;
+        }
+
+        .date-picker-input {
+            width: 100%;
+            padding: 16px;
+            border: 2px solid #e4e7ed;
+            border-radius: 12px;
+            font-size: 16px;
+            margin-bottom: 20px;
+            font-family: inherit;
+        }
+
+        .modal-confirm {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        /* 动画 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.4s ease;
+        }
+
+        /* 空状态 */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #8c8c8c;
+        }
+
+        .empty-icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+        }
+
+        .empty-text {
+            font-size: 14px;
+        }
+
+        /* 详情弹窗 */
+        .detail-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .detail-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .detail-item:last-child {
+            border-bottom: none;
+        }
+
+        .detail-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .detail-date {
+            font-size: 16px;
+            font-weight: 600;
+            color: #1a1a2e;
+            min-width: 50px;
+        }
+
+        .detail-tag {
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .tag-annual {
+            background: #f6ffed;
+            color: #52c41a;
+        }
+
+        .tag-personal {
+            background: #fff7e6;
+            color: #fa8c16;
+        }
+
+        .tag-sick {
+            background: #fff1f0;
+            color: #f5222d;
+        }
+
+        .tag-adjust {
+            background: #e6f7ff;
+            color: #1677ff;
+        }
+
+        .tag-out {
+            background: #f9f0ff;
+            color: #722ed1;
+        }
+
+        .tag-trip {
+            background: #f0f9ff;
+            color: #0ea5e9;
+        }
+
+        .tag-overtime {
+            background: #fff7e6;
+            color: #faad14;
+        }
+
+        .detail-right {
+            text-align: right;
+        }
+
+        .detail-time {
+            font-size: 14px;
+            color: #606266;
+        }
+
+        .detail-status {
+            font-size: 12px;
+            color: #8c8c8c;
+            margin-top: 2px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="app-container">
+            <!-- 头部 -->
+            <header class="header">
+                <h1 class="header-title">考勤查询</h1>
+                <div class="tab-container">
+                    <div 
+                        class="tab-item" 
+                        :class="{ active: currentTab === 'today' }"
+                        @click="currentTab = 'today'"
+                    >
+                        今日考勤
+                    </div>
+                    <div 
+                        class="tab-item" 
+                        :class="{ active: currentTab === 'monthly' }"
+                        @click="currentTab = 'monthly'"
+                    >
+                        月度报表
+                    </div>
+                </div>
+            </header>
+
+            <!-- 今日考勤 -->
+            <div v-if="currentTab === 'today'" class="fade-in">
+                <!-- 日期导航 -->
+                <div class="date-nav">
+                    <div 
+                        class="nav-arrow" 
+                        :class="{ disabled: !canGoPrev }"
+                        @click="prevDate"
+                    >
+                        ‹
+                    </div>
+                    <div class="date-display" @click="showDatePicker = true">
+                        <div class="date-text">{{ formatDate(currentDate) }}</div>
+                        <div class="date-weekday">{{ getWeekday(currentDate) }}</div>
+                    </div>
+                    <div 
+                        class="nav-arrow" 
+                        :class="{ disabled: !canGoNext }"
+                        @click="nextDate"
+                    >
+                        ›
+                    </div>
+                </div>
+
+                <!-- 场景切换 -->
+                <div class="scene-switch">
+                    <button 
+                        v-for="scene in scenes" 
+                        :key="scene.id"
+                        class="scene-btn"
+                        :class="{ active: currentScene === scene.id }"
+                        @click="currentScene = scene.id"
+                    >
+                        {{ scene.name }}
+                    </button>
+                </div>
+
+                <!-- 打卡卡片 -->
+                <div class="cards-container">
+                    <div 
+                        v-for="card in currentCards" 
+                        :key="card.type"
+                        class="check-card"
+                    >
+                        <div class="card-label">{{ card.label }}</div>
+                        <div class="card-time" :class="{ missing: !card.time }">
+                            {{ card.time || '--:--' }}
+                        </div>
+                        <span class="card-status" :class="'status-' + card.status">
+                            {{ card.statusText }}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 打卡记录 -->
+                <div class="records-section">
+                    <div class="section-title">
+                        <span>📋</span>
+                        打卡记录
+                    </div>
+                    <div class="timeline">
+                        <div 
+                            v-for="(record, index) in currentRecords" 
+                            :key="index"
+                            class="timeline-item"
+                        >
+                            <div class="timeline-dot" :class="'dot-' + record.dotType"></div>
+                            <div class="timeline-content">
+                                <div class="timeline-main">
+                                    <div class="timeline-time">{{ record.time }}</div>
+                                    <div class="timeline-type">{{ record.type }}</div>
+                                    <div class="timeline-location">{{ record.location }}</div>
+                                </div>
+                                <div class="timeline-status" :class="record.statusClass">
+                                    {{ record.status }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 月度报表 -->
+            <div v-else class="fade-in">
+                <!-- 月份导航 -->
+                <div class="date-nav">
+                    <div class="nav-arrow" @click="prevMonth">‹</div>
+                    <div class="date-display">
+                        <div class="date-text">{{ currentMonthText }}</div>
+                    </div>
+                    <div class="nav-arrow" @click="nextMonth">›</div>
+                </div>
+
+                <!-- 出勤率 -->
+                <div class="monthly-header">
+                    <div class="attendance-rate">
+                        <div class="rate-circle" :style="{ '--rate': attendanceRate }">
+                            <span class="rate-text">{{ attendanceRate }}%</span>
+                        </div>
+                    </div>
+                    <div class="monthly-stats">
+                        <div class="stat-row">
+                            <div class="stat-icon blue">📅</div>
+                            <div class="stat-info">
+                                <div class="stat-label-text">工作天数</div>
+                                <div class="stat-value">
+                                    {{ monthlyStats.workDays }}
+                                    <span class="stat-unit">天</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="stat-row">
+                            <div class="stat-icon green">✓</div>
+                            <div class="stat-info">
+                                <div class="stat-label-text">出勤天数</div>
+                                <div class="stat-value">
+                                    {{ monthlyStats.attendanceDays }}
+                                    <span class="stat-unit">天</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 考勤分类统计 -->
+                <div class="category-stats">
+                    <div class="category-grid">
+                        <div class="category-item" @click="showDetail('leave')">
+                            <div class="category-name">请假天数</div>
+                            <div class="category-value red">
+                                {{ monthlyStats.leaveDays }}
+                                <span class="category-unit">天</span>
+                            </div>
+                        </div>
+                        <div class="category-item" @click="showDetail('adjust')">
+                            <div class="category-name">调休天数</div>
+                            <div class="category-value blue">
+                                {{ monthlyStats.adjustDays }}
+                                <span class="category-unit">天</span>
+                            </div>
+                        </div>
+                        <div class="category-item" @click="showDetail('absent')">
+                            <div class="category-name">旷工天数</div>
+                            <div class="category-value gray">
+                                {{ monthlyStats.absentDays }}
+                                <span class="category-unit">天</span>
+                            </div>
+                        </div>
+                        <div class="category-item" @click="showDetail('out')">
+                            <div class="category-name">因公外出</div>
+                            <div class="category-value green">
+                                {{ monthlyStats.outDays }}
+                                <span class="category-unit">天</span>
+                            </div>
+                        </div>
+                        <div class="category-item" @click="showDetail('trip')">
+                            <div class="category-name">出差天数</div>
+                            <div class="category-value blue">
+                                {{ monthlyStats.tripDays }}
+                                <span class="category-unit">天</span>
+                            </div>
+                        </div>
+                        <div class="category-item" @click="showDetail('overtime')">
+                            <div class="category-name">加班天数</div>
+                            <div class="category-value orange">
+                                {{ monthlyStats.overtimeDays }}
+                                <span class="category-unit">天</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 出勤日历 -->
+                <div class="calendar-section">
+                    <div class="section-title">
+                        <span>📅</span>
+                        本月出勤日历
+                    </div>
+                    <div class="calendar-header">
+                        <div v-for="day in weekdays" :key="day" class="calendar-weekday">
+                            {{ day }}
+                        </div>
+                    </div>
+                    <div class="calendar-grid">
+                        <div 
+                            v-for="day in calendarDays" 
+                            :key="day.date"
+                            class="calendar-day"
+                            :class="[day.type, { 'today': day.isToday }]"
+                            @click="selectCalendarDay(day)"
+                        >
+                            {{ day.day }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 日期选择弹窗 -->
+            <div class="modal-overlay" :class="{ active: showDatePicker }" @click="showDatePicker = false">
+                <div class="modal-content" @click.stop>
+                    <div class="modal-header">
+                        <h3 class="modal-title">选择日期</h3>
+                        <div class="modal-close" @click="showDatePicker = false">✕</div>
+                    </div>
+                    <input 
+                        type="date" 
+                        class="date-picker-input"
+                        v-model="pickerDate"
+                        :max="today"
+                    >
+                    <button class="modal-confirm" @click="confirmDate">确定</button>
+                </div>
+            </div>
+
+            <!-- 详情弹窗 -->
+            <div class="modal-overlay" :class="{ active: showDetailModal }" @click="showDetailModal = false">
+                <div class="modal-content" @click.stop>
+                    <div class="modal-header">
+                        <h3 class="modal-title">{{ detailTitle }}</h3>
+                        <div class="modal-close" @click="showDetailModal = false">✕</div>
+                    </div>
+                    <div class="detail-list">
+                        <div 
+                            v-for="(item, index) in currentDetailList" 
+                            :key="index"
+                            class="detail-item"
+                        >
+                            <div class="detail-left">
+                                <span class="detail-date">{{ item.date }}</span>
+                                <span class="detail-tag" :class="'tag-' + item.tagType">{{ item.tag }}</span>
+                            </div>
+                            <div class="detail-right">
+                                <div class="detail-time">{{ item.time }}</div>
+                                <div class="detail-status">{{ item.status }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, computed } = Vue;
+
+        createApp({
+            setup() {
+                const currentTab = ref('today');
+                const currentDate = ref(new Date());
+                const currentMonth = ref(new Date());
+                const currentScene = ref('normal');
+                const showDatePicker = ref(false);
+                const pickerDate = ref('');
+                const showDetailModal = ref(false);
+                const detailType = ref('');
+                const detailTitle = ref('');
+
+                const today = new Date().toISOString().split('T')[0];
+
+                // 场景配置
+                const scenes = [
+                    { id: 'normal', name: '正常出勤' },
+                    { id: 'late', name: '迟到场景' },
+                    { id: 'afternoon-leave', name: '下午请假' },
+                    { id: 'morning-out', name: '上午外出' },
+                    { id: 'all-day-leave', name: '全天请假' },
+                    { id: 'missing', name: '缺卡场景' }
+                ];
+
+                // 星期
+                const weekdays = ['一', '二', '三', '四', '五', '六', '日'];
+
+                // 场景数据
+                const sceneData = {
+                    normal: {
+                        cards: [
+                            { label: '上午上班打卡', time: '08:02', status: 'normal', statusText: '正常', type: 'morning-in' },
+                            { label: '下午下班打卡', time: '17:35', status: 'normal', statusText: '正常', type: 'afternoon-out' }
+                        ],
+                        records: [
+                            { time: '08:02', type: '上班打卡 · 门禁A区', location: '', status: '正常', statusClass: '', dotType: 'normal' },
+                            { time: '17:35', type: '下班打卡 · 门禁A区', location: '', status: '正常', statusClass: '', dotType: 'normal' }
+                        ]
+                    },
+                    late: {
+                        cards: [
+                            { label: '上午上班打卡', time: '08:32', status: 'late', statusText: '迟到', type: 'morning-in' },
+                            { label: '下午下班打卡', time: '17:35', status: 'normal', statusText: '正常', type: 'afternoon-out' }
+                        ],
+                        records: [
+                            { time: '08:32', type: '上班打卡 · 门禁A区', location: '', status: '迟到32分钟', statusClass: 'abnormal', dotType: 'abnormal' },
+                            { time: '17:35', type: '下班打卡 · 门禁A区', location: '', status: '正常', statusClass: '', dotType: 'normal' }
+                        ]
+                    },
+                    'afternoon-leave': {
+                        cards: [
+                            { label: '上午上班打卡', time: '08:05', status: 'normal', statusText: '正常', type: 'morning-in' },
+                            { label: '上午下班打卡', time: '12:02', status: 'normal', statusText: '正常', type: 'morning-out' }
+                        ],
+                        records: [
+                            { time: '08:05', type: '上班打卡 · 门禁A区', location: '', status: '正常', statusClass: '', dotType: 'normal' },
+                            { time: '12:02', type: '下班打卡 · 门禁A区', location: '', status: '正常', statusClass: '', dotType: 'normal' },
+                            { time: '13:30', type: '请假 · 事假', location: '请假0.5天', status: '审批通过', statusClass: 'leave', dotType: 'leave' }
+                        ]
+                    },
+                    'morning-out': {
+                        cards: [
+                            { label: '下午上班打卡', time: '14:05', status: 'normal', statusText: '正常', type: 'afternoon-in' },
+                            { label: '下午下班打卡', time: '17:35', status: 'normal', statusText: '正常', type: 'afternoon-out' }
+                        ],
+                        records: [
+                            { time: '09:00', type: '因公外出', location: '外出办事', status: '审批通过', statusClass: 'leave', dotType: 'out' },
+                            { time: '14:05', type: '上班打卡 · 门禁A区', location: '', status: '正常', statusClass: '', dotType: 'normal' },
+                            { time: '17:35', type: '下班打卡 · 门禁A区', location: '', status: '正常', statusClass: '', dotType: 'normal' }
+                        ]
+                    },
+                    'all-day-leave': {
+                        cards: [
+                            { label: '上午上班打卡', time: null, status: 'leave', statusText: '请假', type: 'morning-in' },
+                            { label: '下午下班打卡', time: null, status: 'leave', statusText: '请假', type: 'afternoon-out' }
+                        ],
+                        records: [
+                            { time: '全天', type: '请假 · 病假', location: '请假1天', status: '审批通过', statusClass: 'leave', dotType: 'leave' }
+                        ]
+                    },
+                    missing: {
+                        cards: [
+                            { label: '上午上班打卡', time: null, status: 'missing', statusText: '缺卡', type: 'morning-in' },
+                            { label: '下午下班打卡', time: '17:35', status: 'normal', statusText: '正常', type: 'afternoon-out' }
+                        ],
+                        records: [
+                            { time: '--:--', type: '上班打卡', location: '未打卡', status: '缺卡', statusClass: 'missing', dotType: 'missing' },
+                            { time: '17:35', type: '下班打卡 · 门禁A区', location: '', status: '正常', statusClass: '', dotType: 'normal' }
+                        ]
+                    }
+                };
+
+                // 月度统计数据
+                const monthlyStats = ref({
+                    workDays: 22,
+                    attendanceDays: 19,
+                    leaveDays: 2,
+                    adjustDays: 1,
+                    absentDays: 0,
+                    outDays: 1,
+                    tripDays: 1,
+                    overtimeDays: 3
+                });
+
+                // 详情数据
+                const detailData = {
+                    leave: {
+                        title: '请假明细',
+                        list: [
+                            { date: '05-12', tag: '年假', tagType: 'annual', time: '全天', status: '已审批' },
+                            { date: '05-20', tag: '事假', tagType: 'personal', time: '13:00-17:30', status: '已审批' }
+                        ]
+                    },
+                    adjust: {
+                        title: '调休明细',
+                        list: [
+                            { date: '05-08', tag: '调休', tagType: 'adjust', time: '全天', status: '已审批' }
+                        ]
+                    },
+                    absent: {
+                        title: '旷工明细',
+                        list: []
+                    },
+                    out: {
+                        title: '因公外出明细',
+                        list: [
+                            { date: '05-15', tag: '外出', tagType: 'out', time: '09:00-12:00', status: '已审批' }
+                        ]
+                    },
+                    trip: {
+                        title: '出差明细',
+                        list: [
+                            { date: '05-22', tag: '出差', tagType: 'trip', time: '全天', status: '已审批' }
+                        ]
+                    },
+                    overtime: {
+                        title: '加班明细',
+                        list: [
+                            { date: '05-06', tag: '加班', tagType: 'overtime', time: '18:00-21:00', status: '已审批' },
+                            { date: '05-13', tag: '加班', tagType: 'overtime', time: '18:00-20:00', status: '已审批' },
+                            { date: '05-19', tag: '加班', tagType: 'overtime', time: '14:00-18:00', status: '已审批' }
+                        ]
+                    }
+                };
+
+                // 当前详情列表
+                const currentDetailList = computed(() => {
+                    return detailData[detailType.value]?.list || [];
+                });
+
+                // 出勤率
+                const attendanceRate = computed(() => {
+                    return Math.round((monthlyStats.value.attendanceDays / monthlyStats.value.workDays) * 100);
+                });
+
+                // 当前卡片
+                const currentCards = computed(() => {
+                    return sceneData[currentScene.value]?.cards || sceneData.normal.cards;
+                });
+
+                // 当前记录
+                const currentRecords = computed(() => {
+                    return sceneData[currentScene.value]?.records || sceneData.normal.records;
+                });
+
+                // 格式化日期
+                const formatDate = (date) => {
+                    const month = date.getMonth() + 1;
+                    const day = date.getDate();
+                    return `${month}月${day}日`;
+                };
+
+                // 获取星期
+                const getWeekday = (date) => {
+                    const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+                    return weekdays[date.getDay()];
+                };
+
+                // 月份文本
+                const currentMonthText = computed(() => {
+                    const year = currentMonth.value.getFullYear();
+                    const month = currentMonth.value.getMonth() + 1;
+                    return `${year}年${month}月`;
+                });
+
+                // 能否上一天
+                const canGoPrev = computed(() => {
+                    const prevDate = new Date(currentDate.value);
+                    prevDate.setDate(prevDate.getDate() - 1);
+                    const twelveMonthsAgo = new Date();
+                    twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 12);
+                    return prevDate >= twelveMonthsAgo;
+                });
+
+                // 能否下一天
+                const canGoNext = computed(() => {
+                    const tomorrow = new Date();
+                    tomorrow.setDate(tomorrow.getDate());
+                    return currentDate.value < tomorrow;
+                });
+
+                // 上一天
+                const prevDate = () => {
+                    if (canGoPrev.value) {
+                        currentDate.value = new Date(currentDate.value.setDate(currentDate.value.getDate() - 1));
+                    }
+                };
+
+                // 下一天
+                const nextDate = () => {
+                    if (canGoNext.value) {
+                        currentDate.value = new Date(currentDate.value.setDate(currentDate.value.getDate() + 1));
+                    }
+                };
+
+                // 确认日期选择
+                const confirmDate = () => {
+                    if (pickerDate.value) {
+                        currentDate.value = new Date(pickerDate.value);
+                        showDatePicker.value = false;
+                    }
+                };
+
+                // 上月
+                const prevMonth = () => {
+                    currentMonth.value = new Date(currentMonth.value.setMonth(currentMonth.value.getMonth() - 1));
+                };
+
+                // 下月
+                const nextMonth = () => {
+                    const next = new Date(currentMonth.value);
+                    next.setMonth(next.getMonth() + 1);
+                    if (next <= new Date()) {
+                        currentMonth.value = next;
+                    }
+                };
+
+                // 日历天数
+                const calendarDays = computed(() => {
+                    const year = currentMonth.value.getFullYear();
+                    const month = currentMonth.value.getMonth();
+                    const firstDay = new Date(year, month, 1);
+                    const lastDay = new Date(year, month + 1, 0);
+                    const daysInMonth = lastDay.getDate();
+                    const startWeekday = firstDay.getDay() || 7;
+
+                    const days = [];
+                    const today = new Date();
+
+                    // 上个月的日期
+                    const prevMonthLastDay = new Date(year, month, 0).getDate();
+                    for (let i = startWeekday - 2; i >= 0; i--) {
+                        days.push({
+                            day: prevMonthLastDay - i,
+                            type: 'other-month',
+                            date: `${year}-${month}-${prevMonthLastDay - i}`,
+                            isToday: false
+                        });
+                    }
+
+                    // 当月的日期
+                    const types = ['normal', 'normal', 'abnormal', 'normal', 'leave', 'normal', 'trip', 'normal', 'normal', 'holiday'];
+                    for (let i = 1; i <= daysInMonth; i++) {
+                        const isToday = year === today.getFullYear() && 
+                                       month === today.getMonth() && 
+                                       i === today.getDate();
+                        days.push({
+                            day: i,
+                            type: types[i % types.length],
+                            date: `${year}-${month + 1}-${i}`,
+                            isToday
+                        });
+                    }
+
+                    // 下个月的日期
+                    const remainingDays = 42 - days.length;
+                    for (let i = 1; i <= remainingDays; i++) {
+                        days.push({
+                            day: i,
+                            type: 'other-month',
+                            date: `${year}-${month + 2}-${i}`,
+                            isToday: false
+                        });
+                    }
+
+                    return days;
+                });
+
+                // 选择日历日期
+                const selectCalendarDay = (day) => {
+                    if (day.type !== 'other-month') {
+                        currentDate.value = new Date(day.date);
+                        currentTab.value = 'today';
+                    }
+                };
+
+                // 显示详情
+                const showDetail = (type) => {
+                    detailType.value = type;
+                    detailTitle.value = detailData[type]?.title || '明细';
+                    showDetailModal.value = true;
+                };
+
+                return {
+                    currentTab,
+                    currentDate,
+                    currentMonth,
+                    currentScene,
+                    scenes,
+                    showDatePicker,
+                    pickerDate,
+                    today,
+                    weekdays,
+                    currentCards,
+                    currentRecords,
+                    monthlyStats,
+                    attendanceRate,
+                    currentMonthText,
+                    canGoPrev,
+                    canGoNext,
+                    calendarDays,
+                    formatDate,
+                    getWeekday,
+                    prevDate,
+                    nextDate,
+                    confirmDate,
+                    prevMonth,
+                    nextMonth,
+                    selectCalendarDay,
+                    showDetail,
+                    showDetailModal,
+                    detailTitle,
+                    currentDetailList
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
